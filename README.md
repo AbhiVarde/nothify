@@ -1,10 +1,8 @@
-<p align="center">
-  <img src="app/favicon.ico" alt="Nothify Logo" width="64" height="64" />
-</p>
+<img src="app/favicon.ico" alt="Nothify Logo" width="56" height="56" />
 
-<h1 align="center">Nothify</h1>
+<h1>Nothify</h1>
 
-<p align="center">
+<p>
   AI-powered agent for autonomous 404 page generation and GitHub integration.
 </p>
 
