@@ -2,7 +2,14 @@
 
 import { useState, useRef, useEffect } from "react";
 import { authService } from "@/lib/auth";
-import { CornerDownLeft, Github, LogOut, Globe, User } from "lucide-react";
+import {
+  CornerDownLeft,
+  Github,
+  LogOut,
+  Globe,
+  User,
+  ExternalLink,
+} from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -22,16 +29,26 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import TemplateSelector from "@/components/template-selector";
+import { RepoDetector } from "@/lib/repo-detector";
+import { templates } from "@/templates/404";
 
 export default function Home() {
   const [url, setUrl] = useState("");
   const [isValid, setIsValid] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
   const [repoStatus, setRepoStatus] = useState(null);
   const [user, setUser] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const inputRef = useRef(null);
 
   const [repos, setRepos] = useState([]);
@@ -41,11 +58,39 @@ export default function Home() {
   const [selectedTheme, setSelectedTheme] = useState("light");
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
 
+  const [repoData, setRepoData] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showOverwriteConfirm, setShowOverwriteConfirm] = useState(false);
+  const [pendingDetection, setPendingDetection] = useState(null);
+  const [generatedCode, setGeneratedCode] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [showPRConfirm, setShowPRConfirm] = useState(false);
+  const [isCreatingPR, setIsCreatingPR] = useState(false);
+  const [prResult, setPrResult] = useState(null);
+  const [prSteps, setPrSteps] = useState([]);
+  const [showPRSteps, setShowPRSteps] = useState(false);
+
   const githubRepoRegex = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/;
+
+  useEffect(() => {
+    checkUser();
+  }, []);
 
   useEffect(() => {
     if (user) fetchRepos();
   }, [user]);
+
+  const checkUser = async () => {
+    try {
+      const currentUser = await authService.getCurrentUser();
+      if (currentUser) {
+        setUser(currentUser);
+        await authService.handleOAuthCallback();
+      }
+    } catch (error) {
+      console.error("Error checking user:", error);
+    }
+  };
 
   const fetchRepos = async () => {
     try {
@@ -69,41 +114,60 @@ export default function Home() {
     }
   };
 
-  useEffect(() => {
-    checkUser();
-  }, []);
+  const validateAndCheckRepo = async (repoUrl) => {
+    const fullUrl = `https://${repoUrl}`;
+    const valid = githubRepoRegex.test(fullUrl);
+    setIsValid(valid);
 
-  const checkUser = async () => {
-    setIsCheckingAuth(true);
-    try {
-      const currentUser = await authService.getCurrentUser();
-      if (currentUser) {
-        setUser(currentUser);
-        await authService.handleOAuthCallback();
-      }
-    } catch (error) {
-      console.error("Error checking user:", error);
-    } finally {
-      setIsCheckingAuth(false);
+    if (!valid) {
+      setRepoStatus(null);
+      setRepoData(null);
+      setShowTemplateSelector(false);
+      return;
     }
-  };
 
-  const checkRepoAccess = async (owner, repo) => {
+    const match = fullUrl.match(githubRepoRegex);
+    const [, owner, repo] = match;
+
     try {
+      const token = user ? await authService.getGitHubToken() : null;
+      const headers = {};
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
       const response = await fetch(
-        `/api/check-repo?owner=${encodeURIComponent(
+        `/api/github/tree?owner=${encodeURIComponent(
           owner
-        )}&repo=${encodeURIComponent(repo)}`
+        )}&repo=${encodeURIComponent(repo)}`,
+        { headers }
       );
 
-      if (response.ok) {
-        const data = await response.json();
-        return data.status;
+      if (!response.ok) {
+        if (response.status === 404) {
+          setRepoStatus("not_found");
+        } else {
+          setRepoStatus("error");
+        }
+        setRepoData(null);
+        setShowTemplateSelector(false);
+        return;
       }
-      return "error";
+
+      const data = await response.json();
+      setRepoStatus(data.status);
+      setRepoData(data);
+
+      if (data.status === "public" || (data.status === "private" && user)) {
+        setShowTemplateSelector(true);
+      } else {
+        setShowTemplateSelector(false);
+      }
     } catch (error) {
-      console.error("Error checking repo:", error);
-      return "error";
+      console.error("Error validating repo:", error);
+      setRepoStatus("error");
+      setRepoData(null);
+      setShowTemplateSelector(false);
     }
   };
 
@@ -117,36 +181,164 @@ export default function Home() {
     setUrl(val);
     setSelectedTemplate(null);
     setSelectedTheme("light");
-    setShowTemplateSelector(false);
+    setShowOverwriteConfirm(false);
+    setPendingDetection(null);
+    setGeneratedCode(null);
+    setShowPRConfirm(false);
+    setPrResult(null);
 
-    const fullUrl = `https://${val}`;
-    const valid = githubRepoRegex.test(fullUrl);
-    setIsValid(valid);
+    await validateAndCheckRepo(val);
+  };
 
-    if (valid) {
-      const match = fullUrl.match(githubRepoRegex);
-      const [, owner, repo] = match;
-      const status = await checkRepoAccess(owner, repo);
-      setRepoStatus(status);
-      if (status === "public") {
-        setShowTemplateSelector(true);
+  const handleRepoSelect = async (repoFullName) => {
+    setSelectedRepo(repoFullName);
+    setIsValid(true);
+    setSelectedTemplate(null);
+    setSelectedTheme("light");
+    setShowOverwriteConfirm(false);
+    setPendingDetection(null);
+    setGeneratedCode(null);
+    setShowPRConfirm(false);
+    setPrResult(null);
+
+    try {
+      const [owner, repo] = repoFullName.split("/");
+      const token = await authService.getGitHubToken();
+
+      const response = await fetch(
+        `/api/github/tree?owner=${encodeURIComponent(
+          owner
+        )}&repo=${encodeURIComponent(repo)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch repository");
       }
-    } else {
-      setRepoStatus(null);
+
+      const data = await response.json();
+      setRepoStatus(data.status);
+      setRepoData(data);
+      setShowTemplateSelector(true);
+    } catch (error) {
+      console.error("Error fetching repo:", error);
+      setRepoStatus("error");
+      setRepoData(null);
+      setShowTemplateSelector(false);
     }
   };
 
-  const steps = [
-    "Analyzing repository...",
-    "Fetching repository structure...",
-    "Detecting framework...",
-    "Reading package.json...",
-    "Scanning components...",
-    "Identifying routes...",
-    "Preparing 404 page...",
-    "Generating code...",
-    "404 page ready",
-  ];
+  const generateDetectionSteps = (
+    detector,
+    skipGeneration = false,
+    continueFromPause = false
+  ) => {
+    const steps = [];
+
+    if (continueFromPause) {
+      steps.push("Proceeding with overwrite...");
+      steps.push("Preparing component structure...");
+      steps.push("Generating 404 page code...");
+      steps.push("✓ 404 page ready for deployment");
+      return steps;
+    }
+
+    steps.push("Analyzing repository structure...");
+
+    if (!detector.isNextJs()) {
+      steps.push("✗ Next.js not found");
+      steps.push("⚠ This repository is not a Next.js project");
+      return steps;
+    }
+
+    steps.push("✓ Next.js framework detected");
+
+    steps.push("Identifying router type...");
+    const router = detector.detectRouter();
+    if (!router) {
+      steps.push("✗ No router found");
+      steps.push("⚠ Unable to detect Next.js router configuration");
+      return steps;
+    }
+    steps.push(
+      router === "app" ? "✓ App Router detected" : "✓ Pages Router detected"
+    );
+
+    steps.push("Checking language configuration...");
+    const lang = detector.detectLanguage();
+    steps.push(
+      lang === "ts" ? "✓ TypeScript detected" : "✓ JavaScript detected"
+    );
+
+    steps.push("Scanning CSS framework...");
+    const css = detector.detectCSSFramework();
+    steps.push(css ? `✓ ${css} detected` : "✓ Plain CSS detected");
+
+    steps.push("Detecting existing 404 page...");
+    const existing = detector.checkExisting404();
+
+    if (existing) {
+      steps.push(`✓ Found ${existing}`);
+      if (!skipGeneration) {
+        steps.push("⚠ Existing 404 page found - awaiting confirmation");
+        return steps;
+      }
+      steps.push("Proceeding with overwrite...");
+    } else {
+      steps.push("✓ No existing 404 page");
+    }
+
+    steps.push("Preparing component structure...");
+    steps.push("Generating 404 page code...");
+    steps.push("✓ 404 page ready for deployment");
+
+    return steps;
+  };
+
+  const generateCode = async (detectionResult) => {
+    if (!selectedTemplate) return;
+
+    setIsGenerating(true);
+
+    try {
+      const template = templates.find((t) => t.id === selectedTemplate);
+      if (!template) {
+        throw new Error("Template not found");
+      }
+
+      const TemplateComponent = template.component;
+      const templateCodeString = TemplateComponent.toString();
+
+      const response = await fetch("/api/generate-404", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          template: selectedTemplate,
+          theme: selectedTheme,
+          detection: detectionResult,
+          templateCode: templateCodeString,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to generate code");
+      }
+
+      const data = await response.json();
+      setGeneratedCode(data);
+      setShowPRConfirm(true);
+    } catch (error) {
+      console.error("Error generating code:", error);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const handleTemplateSelect = (templateId, theme = "light") => {
     setSelectedTemplate(templateId);
@@ -154,6 +346,109 @@ export default function Home() {
     setShowTemplateSelector(false);
     if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
     setIsProcessing(true);
+  };
+
+  const handleLoadingComplete = async () => {
+    if (!repoData) return;
+
+    const detector = new RepoDetector(repoData.tree, repoData.packageJson);
+    const detectionResult = detector.detect();
+
+    if (detectionResult.error) {
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      return;
+    }
+
+    if (detectionResult.has404 && !pendingDetection) {
+      setPendingDetection(detectionResult);
+      setShowOverwriteConfirm(true);
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+    } else {
+      await generateCode(detectionResult);
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      setPendingDetection(null);
+    }
+  };
+
+  const handleOverwriteConfirm = async () => {
+    setShowOverwriteConfirm(false);
+    setIsProcessing(true);
+
+    if (pendingDetection) {
+      await generateCode(pendingDetection);
+    }
+  };
+
+  const handleOverwriteCancel = () => {
+    setShowOverwriteConfirm(false);
+    setPendingDetection(null);
+    setSelectedTemplate(null);
+    setSelectedTheme("light");
+  };
+
+  const handleCreatePR = async () => {
+    if (!generatedCode) return;
+
+    setShowPRConfirm(false);
+    setShowPRSteps(true);
+
+    const steps = [
+      "Preparing Pull Request...",
+      "Creating new branch...",
+      "Committing changes...",
+      "Uploading file to repository...",
+      "Opening Pull Request...",
+      "✓ Pull Request created successfully",
+    ];
+
+    setPrSteps(steps);
+    setIsCreatingPR(true);
+
+    try {
+      const repoFullName = selectedRepo || url.replace("github.com/", "");
+      const [owner, repo] = repoFullName.split("/");
+      const token = await authService.getGitHubToken();
+
+      const template = templates.find((t) => t.id === selectedTemplate);
+
+      const response = await fetch("/api/github/create-pr", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          owner,
+          repo,
+          code: generatedCode.code,
+          targetFile: generatedCode.targetFile,
+          token,
+          templateName: template?.name || selectedTemplate,
+          theme: selectedTheme,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to create PR");
+      }
+
+      const data = await response.json();
+      setPrResult(data);
+    } catch (error) {
+      console.error("Error creating PR:", error);
+      setPrResult({ error: error.message });
+    } finally {
+      setIsCreatingPR(false);
+      setShowPRSteps(false);
+    }
+  };
+
+  const handleCancelPR = () => {
+    setShowPRConfirm(false);
+    setGeneratedCode(null);
   };
 
   const handleSubmit = () => {
@@ -186,16 +481,17 @@ export default function Home() {
     try {
       await authService.logout();
       setUser(null);
+      setRepos([]);
+      setSelectedRepo("");
+      setRepoData(null);
+      setShowOverwriteConfirm(false);
+      setPendingDetection(null);
+      setGeneratedCode(null);
+      setShowPRConfirm(false);
+      setPrResult(null);
     } catch (error) {
       console.error("Logout error:", error);
     }
-  };
-
-  const handleLoadingComplete = () => {
-    setIsProcessing(false);
-    setSelectedTemplate(null);
-    setSelectedTheme("light");
-    if (inputRef.current) inputRef.current.removeAttribute("readonly");
   };
 
   const showPrivateMessage =
@@ -243,17 +539,7 @@ export default function Home() {
 
         {user ? (
           <>
-            <Select
-              value={selectedRepo}
-              onValueChange={(value) => {
-                setSelectedRepo(value);
-                setIsValid(true);
-                setRepoStatus("public");
-                setSelectedTemplate(null);
-                setSelectedTheme("light");
-                setShowTemplateSelector(true);
-              }}
-            >
+            <Select value={selectedRepo} onValueChange={handleRepoSelect}>
               <SelectTrigger className="h-10">
                 <div className="flex items-center gap-2">
                   <Github className="w-4 h-4 text-neutral-600" />
@@ -368,11 +654,175 @@ export default function Home() {
           </div>
         )}
 
-        {isProcessing && (
+        {isProcessing && repoData && (
           <AILinearLoader
-            steps={steps}
+            steps={generateDetectionSteps(
+              new RepoDetector(repoData.tree, repoData.packageJson),
+              !!pendingDetection,
+              !!pendingDetection
+            )}
             active={isProcessing}
             onDone={handleLoadingComplete}
+          />
+        )}
+
+        <AlertDialog
+          open={showOverwriteConfirm}
+          onOpenChange={setShowOverwriteConfirm}
+        >
+          <AlertDialogContent className="border-neutral-200">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-neutral-900">
+                Existing 404 Page Detected
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-neutral-600">
+                Found existing file:{" "}
+                <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
+                  {pendingDetection?.existing404Path}
+                </code>
+                <br />
+                <br />
+                Do you want to replace it with the new template?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel
+                onClick={handleOverwriteCancel}
+                className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
+              >
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleOverwriteConfirm}
+                className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+              >
+                Yes, Replace
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={showPRConfirm} onOpenChange={setShowPRConfirm}>
+          <AlertDialogContent className="border-neutral-200 max-w-2xl">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-neutral-900">
+                404 Page Generated Successfully
+              </AlertDialogTitle>
+            </AlertDialogHeader>
+            <div className="px-6 py-4">
+              <div className="space-y-3">
+                <p className="text-sm text-neutral-600">
+                  Generated custom 404 page for:{" "}
+                  <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
+                    {generatedCode?.targetFile}
+                  </code>
+                </p>
+                <p className="text-sm text-neutral-600">
+                  Configuration:{" "}
+                  {generatedCode?.detection?.language === "ts"
+                    ? "TypeScript"
+                    : "JavaScript"}{" "}
+                  · {generatedCode?.detection?.cssFramework} ·{" "}
+                  {generatedCode?.detection?.router === "app"
+                    ? "App Router"
+                    : "Pages Router"}
+                </p>
+                {!user && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                    <p className="text-sm text-amber-900 font-medium">
+                      GitHub authentication required
+                    </p>
+                    <p className="text-sm text-amber-700 mt-1">
+                      You need to connect your GitHub account to create Pull
+                      Requests.
+                    </p>
+                  </div>
+                )}
+                <p className="text-sm font-medium text-neutral-900">
+                  Ready to create a Pull Request?
+                </p>
+              </div>
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel
+                onClick={handleCancelPR}
+                className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
+              >
+                Cancel
+              </AlertDialogCancel>
+              {user ? (
+                <AlertDialogAction
+                  onClick={handleCreatePR}
+                  disabled={isCreatingPR}
+                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  {isCreatingPR ? "Creating PR..." : "Open Pull Request"}
+                </AlertDialogAction>
+              ) : (
+                <AlertDialogAction
+                  onClick={handleConnectGitHub}
+                  disabled={isAuthLoading}
+                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  {isAuthLoading ? "Connecting..." : "Connect GitHub"}
+                </AlertDialogAction>
+              )}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {prResult && (
+          <div
+            className={`w-full rounded-lg border px-4 py-3 animate-fade-in-up ${
+              prResult.error
+                ? "border-red-200 bg-red-50"
+                : "border-green-200 bg-green-50"
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                  prResult.error ? "bg-red-500" : "bg-green-500"
+                }`}
+              ></div>
+              <div className="flex-1 space-y-2">
+                <p
+                  className={`text-sm font-medium ${
+                    prResult.error ? "text-red-900" : "text-green-900"
+                  }`}
+                >
+                  {prResult.error
+                    ? "Failed to Create PR"
+                    : "Pull Request Created!"}
+                </p>
+                {prResult.error ? (
+                  <p className="text-sm text-red-700">{prResult.error}</p>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-sm text-green-700">
+                      PR #{prResult.pr_number} has been created successfully.
+                    </p>
+                    <a
+                      href={prResult.pr_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-sm font-medium text-green-800 hover:text-green-900 underline"
+                    >
+                      View Pull Request
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showPRSteps && (
+          <AILinearLoader
+            steps={prSteps}
+            active={showPRSteps}
+            onDone={() => {}}
           />
         )}
       </div>

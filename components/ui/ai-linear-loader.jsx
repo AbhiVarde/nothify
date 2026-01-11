@@ -1,6 +1,10 @@
 import { useEffect, useState, useRef } from "react";
 
-export default function AILinearLoader({ steps, active, onDone }) {
+export default function AILinearLoader({
+  steps,
+  active,
+  onDone,
+}) {
   const [visibleLines, setVisibleLines] = useState([]);
   const [scrollPosition, setScrollPosition] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -70,7 +74,17 @@ export default function AILinearLoader({ steps, active, onDone }) {
                 <div className="text-neutral-400 pr-3 select-none w-6 text-right">
                   {line.number}.&nbsp;
                 </div>
-                <div className="text-neutral-700 flex-1">{line.text}</div>
+                <div
+                  className={`flex-1 ${
+                    line.text.startsWith("✓")
+                      ? "text-green-600 font-medium"
+                      : line.text.startsWith("✗")
+                      ? "text-red-600 font-medium"
+                      : "text-neutral-700"
+                  }`}
+                >
+                  {line.text}
+                </div>
               </div>
             ))}
           </div>

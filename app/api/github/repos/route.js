@@ -10,19 +10,22 @@ export async function GET(request) {
 
   try {
     const response = await fetch(
-      "https://api.github.com/user/repos?per_page=100&sort=updated",
+      "https://api.github.com/user/repos?per_page=100&sort=updated&visibility=all&affiliation=owner,collaborator,organization_member",
       {
         headers: {
           Accept: "application/vnd.github+json",
           Authorization: `Bearer ${token}`,
+          "X-GitHub-Api-Version": "2022-11-28",
         },
         cache: "no-store",
       }
     );
 
     if (!response.ok) {
+      const errorData = await response.json();
+      console.error("GitHub API error:", errorData);
       return NextResponse.json(
-        { error: "Failed to fetch repos" },
+        { error: "Failed to fetch repos", details: errorData },
         { status: response.status }
       );
     }
@@ -35,6 +38,7 @@ export async function GET(request) {
       full_name: repo.full_name,
       private: repo.private,
       owner: repo.owner.login,
+      updated_at: repo.updated_at,
     }));
 
     return NextResponse.json(formatted);
