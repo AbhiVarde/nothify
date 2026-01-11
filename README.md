@@ -29,8 +29,8 @@ Nothify is an intelligent agent that analyzes Next.js repositories, generates cu
 
 | Component | Technology |
 |-----------|-----------|
-| Framework | [Next.js 15](https://nextjs.org) |
-| AI Model | [Groq (Llama 3.3 70B)](https://groq.com) |
+| Framework | [Next.js 16](https://nextjs.org) |
+| AI Model | [Groq](https://groq.com) |
 | Authentication | [Appwrite](https://appwrite.io) |
 | UI Components | [shadcn/ui](https://ui.shadcn.com) |
 | Styling | [Tailwind CSS](https://tailwindcss.com) |
