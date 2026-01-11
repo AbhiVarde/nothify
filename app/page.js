@@ -615,19 +615,21 @@ export default function Home() {
                 {user ? (
                   <AlertDialogAction
                     onClick={handleCreatePR}
-                    className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
+                    className="inline-flex items-center gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
                   >
-                    <Github className="w-4 h-4 mr-2" />
-                    Create Pull Request
+                    <Github className="w-4 h-4" />
+                    <span>Create Pull Request</span>
                   </AlertDialogAction>
                 ) : (
                   <AlertDialogAction
                     onClick={handleConnectGitHub}
                     disabled={isAuthLoading}
-                    className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
+                    className="inline-flex items-center gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
                   >
-                    <Github className="h-4 w-4 mr-2" />
-                    {isAuthLoading ? "Connecting..." : "Connect GitHub"}
+                    <Github className="w-4 h-4" />
+                    <span>
+                      {isAuthLoading ? "Connecting..." : "Connect GitHub"}
+                    </span>
                   </AlertDialogAction>
                 )}
               </AlertDialogFooter>
@@ -661,10 +663,12 @@ export default function Home() {
                 <AlertDialogAction
                   onClick={handleConnectGitHub}
                   disabled={isAuthLoading}
-                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="inline-flex items-center gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
                 >
-                  <Github className="h-4 w-4 mr-2" />
-                  {isAuthLoading ? "Connecting..." : "Connect GitHub"}
+                  <Github className="h-4 w-4" />
+                  <span>
+                    {isAuthLoading ? "Connecting..." : "Connect GitHub"}
+                  </span>
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -790,73 +794,151 @@ export default function Home() {
     (repoStatus === "public" || (repoStatus === "private" && user));
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-50 px-4">
-      <div className="w-full max-w-160 space-y-4">
-        {user && (
-          <div className="flex items-center justify-between gap-3">
-            <Breadcrumb>
-              <BreadcrumbList className="gap-2">
-                <BreadcrumbItem className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-neutral-200 flex items-center justify-center">
-                    <User className="w-4 h-4 text-neutral-600" />
-                  </div>
-                </BreadcrumbItem>
-                <BreadcrumbItem>
-                  <BreadcrumbLink className="text-neutral-500 hover:text-neutral-900 cursor-pointer text-sm">
-                    {user.name || user.email?.split("@")[0] || "User"}
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator className="text-neutral-500">
-                  &gt;
-                </BreadcrumbSeparator>
-                <BreadcrumbItem>
-                  <BreadcrumbPage className="text-neutral-900 text-sm">
-                    Select Repository
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
-            <Button
-              onClick={handleLogout}
-              variant="ghost"
-              size="sm"
-              className="text-neutral-600 hover:text-neutral-900"
-            >
-              <LogOut className="w-4 h-4" />
-            </Button>
-          </div>
-        )}
+    <div className="min-h-screen flex flex-col bg-neutral-50 px-4">
+      <div className="flex-1 flex items-center justify-center">
+        <div className="w-full max-w-160 space-y-4">
+          <div className="mt-6 text-center space-y-3 mb-8">
+            <div className="flex items-center justify-center gap-2">
+              <img src="/favicon.ico" alt="Nothify logo" className="w-8 h-8" />
+              <h1 className="text-xl font-semibold text-neutral-900">
+                Nothify
+              </h1>
+            </div>
 
-        {user ? (
-          <>
-            <Select value={selectedRepo} onValueChange={handleRepoSelect}>
-              <SelectTrigger className="h-10">
-                <div className="flex items-center gap-2">
-                  <Github className="w-4 h-4 text-neutral-600" />
-                  <SelectValue placeholder="Select a GitHub repository" />
-                </div>
-              </SelectTrigger>
-              <SelectContent className="max-h-70">
-                {isRepoLoading && (
-                  <div className="px-3 py-2 text-sm text-neutral-500">
-                    Loading repositories…
-                  </div>
-                )}
-                {repos.map((repo) => (
-                  <SelectItem key={repo.id} value={repo.full_name}>
-                    <div className="flex items-center justify-between w-full">
-                      <span>{repo.full_name}</span>
-                      {repo.private && (
-                        <span className="ml-2 text-xs text-neutral-400">
-                          Private
-                        </span>
-                      )}
+            <p className="text-sm text-neutral-600 max-w-xl mx-auto">
+              Autonomous 404 page generator for Next.js repositories. Paste a
+              GitHub repo, choose a template, and Nothify adds the file and
+              opens a pull request.
+            </p>
+
+            <div className="flex flex-wrap justify-center gap-2 text-xs text-neutral-500">
+              {[
+                "App & Pages Router",
+                "TypeScript & JavaScript",
+                "Tailwind · MUI · CSS · More",
+                "Auto PR Creation",
+              ].map((item) => (
+                <span
+                  key={item}
+                  className="rounded-md bg-neutral-100 px-2 py-1"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {user && (
+            <div className="flex items-center justify-between gap-3">
+              <Breadcrumb>
+                <BreadcrumbList className="gap-2">
+                  <BreadcrumbItem className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-neutral-200 flex items-center justify-center">
+                      <User className="w-4 h-4 text-neutral-600" />
                     </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {showTemplateSelector && selectedRepo && (
+                  </BreadcrumbItem>
+                  <BreadcrumbItem>
+                    <BreadcrumbLink className="text-neutral-500 hover:text-neutral-900 cursor-pointer text-sm">
+                      {user.name || user.email?.split("@")[0] || "User"}
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator className="text-neutral-500">
+                    &gt;
+                  </BreadcrumbSeparator>
+                  <BreadcrumbItem>
+                    <BreadcrumbPage className="text-neutral-900 text-sm">
+                      Select Repository
+                    </BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+              <Button
+                onClick={handleLogout}
+                variant="ghost"
+                size="sm"
+                className="text-neutral-600 hover:text-neutral-900"
+              >
+                <LogOut className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+
+          {user ? (
+            <>
+              <Select value={selectedRepo} onValueChange={handleRepoSelect}>
+                <SelectTrigger className="h-10">
+                  <div className="flex items-center gap-2">
+                    <Github className="w-4 h-4 text-neutral-600" />
+                    <SelectValue placeholder="Select a GitHub repository" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent className="max-h-70">
+                  {isRepoLoading && (
+                    <div className="px-3 py-2 text-sm text-neutral-500">
+                      Loading repositories…
+                    </div>
+                  )}
+                  {repos.map((repo) => (
+                    <SelectItem key={repo.id} value={repo.full_name}>
+                      <div className="flex items-center justify-between w-full">
+                        <span>{repo.full_name}</span>
+                        {repo.private && (
+                          <span className="ml-2 text-xs text-neutral-400">
+                            Private
+                          </span>
+                        )}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {showTemplateSelector && selectedRepo && (
+                <TemplateSelector
+                  onSelect={handleTemplateSelect}
+                  selectedTemplate={selectedTemplate}
+                  selectedTheme={selectedTheme}
+                  onThemeChange={setSelectedTheme}
+                  onClose={() => setShowTemplateSelector(false)}
+                />
+              )}
+            </>
+          ) : (
+            <div className="relative">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-neutral-400 pointer-events-none z-10">
+                <Globe className="w-4 h-4" />
+                <span className="text-base">https://</span>
+              </div>
+              <Input
+                ref={inputRef}
+                type="text"
+                placeholder="github.com/username/repository"
+                value={url}
+                onChange={handleInputChange}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && canSubmit && !isProcessing)
+                    handleSubmit();
+                }}
+                className="h-10 pl-24 pr-12 text-base rounded-lg border border-neutral-300 placeholder:text-neutral-400 focus:border-neutral-500 focus:ring-0 shadow-none transition-colors"
+                disabled={isProcessing}
+                readOnly={isProcessing}
+              />
+              <Button
+                onClick={handleSubmit}
+                type="button"
+                size="icon-sm"
+                variant={canSubmit ? "default" : "outline"}
+                disabled={!canSubmit || isProcessing}
+                className="absolute right-2 top-1/2 -translate-y-1/2"
+              >
+                <CornerDownLeft className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+
+          {showTemplateSelector &&
+            !user &&
+            isValid &&
+            repoStatus === "public" && (
               <TemplateSelector
                 onSelect={handleTemplateSelect}
                 selectedTemplate={selectedTemplate}
@@ -865,56 +947,88 @@ export default function Home() {
                 onClose={() => setShowTemplateSelector(false)}
               />
             )}
-          </>
-        ) : (
-          <div className="relative">
-            <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-neutral-400 pointer-events-none z-10">
-              <Globe className="w-4 h-4" />
-              <span className="text-base">https://</span>
-            </div>
-            <Input
-              ref={inputRef}
-              type="text"
-              placeholder="github.com/username/repository"
-              value={url}
-              onChange={handleInputChange}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && canSubmit && !isProcessing)
-                  handleSubmit();
-              }}
-              className="h-10 pl-24 pr-12 text-base rounded-lg border border-neutral-300 placeholder:text-neutral-400 focus:border-neutral-500 focus:ring-0 shadow-none transition-colors"
-              disabled={isProcessing}
-              readOnly={isProcessing}
-            />
-            <Button
-              onClick={handleSubmit}
-              type="button"
-              size="icon-sm"
-              variant={canSubmit ? "default" : "outline"}
-              disabled={!canSubmit || isProcessing}
-              className="absolute right-2 top-1/2 -translate-y-1/2"
-            >
-              <CornerDownLeft className="w-4 h-4" />
-            </Button>
-          </div>
-        )}
 
-        {showTemplateSelector &&
-          !user &&
-          isValid &&
-          repoStatus === "public" && (
-            <TemplateSelector
-              onSelect={handleTemplateSelect}
-              selectedTemplate={selectedTemplate}
-              selectedTheme={selectedTheme}
-              onThemeChange={setSelectedTheme}
-              onClose={() => setShowTemplateSelector(false)}
-            />
-          )}
-
-        {renderLoader()}
-        {renderDialogs()}
+          {renderLoader()}
+          {renderDialogs()}
+        </div>
       </div>
+
+      <footer className="mt-8 pb-6">
+        <div className="text-center text-sm text-neutral-500 space-y-2">
+          <p>
+            Built with&nbsp;
+            <a
+              href="https://appwrite.io"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-neutral-700"
+            >
+              Appwrite
+            </a>
+            ,&nbsp;
+            <a
+              href="https://ui.shadcn.com"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-neutral-700"
+            >
+              shadcn/ui
+            </a>
+            &nbsp;·&nbsp;AI by&nbsp;
+            <a
+              href="https://groq.com"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-neutral-700"
+            >
+              Groq
+            </a>
+            &nbsp;·&nbsp;powered by&nbsp;
+            <a
+              href="https://vercel.com/docs/ai"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-neutral-700"
+            >
+              Vercel AI SDK
+            </a>
+          </p>
+
+          <p>
+            Deployed on&nbsp;
+            <a
+              href="https://vercel.com"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-neutral-700"
+            >
+              Vercel
+            </a>
+            &nbsp;·&nbsp;built and maintained by&nbsp;
+            <a
+              href="https://abhivarde.in"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-neutral-700"
+            >
+              abhivarde.in
+            </a>
+          </p>
+
+          <p>
+            Also check out the open-source animated UI library&nbsp;
+            <a
+              href="https://syncui.design"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4 hover:text-neutral-700"
+            >
+              Sync UI
+            </a>
+            .
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }
