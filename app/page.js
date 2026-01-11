@@ -9,6 +9,7 @@ import {
   Globe,
   User,
   ExternalLink,
+  Download,
 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -60,15 +61,13 @@ export default function Home() {
 
   const [repoData, setRepoData] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [showOverwriteConfirm, setShowOverwriteConfirm] = useState(false);
   const [pendingDetection, setPendingDetection] = useState(null);
   const [generatedCode, setGeneratedCode] = useState(null);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [showPRConfirm, setShowPRConfirm] = useState(false);
-  const [isCreatingPR, setIsCreatingPR] = useState(false);
   const [prResult, setPrResult] = useState(null);
   const [prSteps, setPrSteps] = useState([]);
-  const [showPRSteps, setShowPRSteps] = useState(false);
+
+  const [activeDialog, setActiveDialog] = useState(null);
+  const [showLoader, setShowLoader] = useState(null);
 
   const githubRepoRegex = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/;
 
@@ -95,14 +94,11 @@ export default function Home() {
   const fetchRepos = async () => {
     try {
       setIsRepoLoading(true);
-
       const token = await authService.getGitHubToken();
       if (!token) return;
 
       const res = await fetch("/api/github/repos", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       const data = await res.json();
@@ -123,6 +119,7 @@ export default function Home() {
       setRepoStatus(null);
       setRepoData(null);
       setShowTemplateSelector(false);
+      setActiveDialog(null);
       return;
     }
 
@@ -131,10 +128,7 @@ export default function Home() {
 
     try {
       const token = user ? await authService.getGitHubToken() : null;
-      const headers = {};
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
       const response = await fetch(
         `/api/github/tree?owner=${encodeURIComponent(
@@ -144,13 +138,10 @@ export default function Home() {
       );
 
       if (!response.ok) {
-        if (response.status === 404) {
-          setRepoStatus("not_found");
-        } else {
-          setRepoStatus("error");
-        }
+        setRepoStatus(response.status === 404 ? "not_found" : "error");
         setRepoData(null);
         setShowTemplateSelector(false);
+        setActiveDialog(null);
         return;
       }
 
@@ -158,33 +149,42 @@ export default function Home() {
       setRepoStatus(data.status);
       setRepoData(data);
 
-      if (data.status === "public" || (data.status === "private" && user)) {
-        setShowTemplateSelector(true);
-      } else {
+      const detector = new RepoDetector(data.tree, data.packageJson);
+      if (!detector.isNextJs()) {
+        setRepoStatus("not_nextjs");
         setShowTemplateSelector(false);
+        setActiveDialog("not_nextjs");
+        return;
+      }
+
+      if (data.status === "private" && !user) {
+        setActiveDialog("private_auth");
+        setShowTemplateSelector(false);
+      } else {
+        setActiveDialog(null);
+        setShowTemplateSelector(
+          data.status === "public" || (data.status === "private" && user)
+        );
       }
     } catch (error) {
       console.error("Error validating repo:", error);
       setRepoStatus("error");
       setRepoData(null);
       setShowTemplateSelector(false);
+      setActiveDialog(null);
     }
   };
 
   const handleInputChange = async (e) => {
     let val = e.target.value;
-
-    if (val.startsWith("https://")) {
-      val = val.substring(8);
-    }
+    if (val.startsWith("https://")) val = val.substring(8);
 
     setUrl(val);
     setSelectedTemplate(null);
     setSelectedTheme("light");
-    setShowOverwriteConfirm(false);
+    setActiveDialog(null);
     setPendingDetection(null);
     setGeneratedCode(null);
-    setShowPRConfirm(false);
     setPrResult(null);
 
     await validateAndCheckRepo(val);
@@ -195,10 +195,9 @@ export default function Home() {
     setIsValid(true);
     setSelectedTemplate(null);
     setSelectedTheme("light");
-    setShowOverwriteConfirm(false);
+    setActiveDialog(null);
     setPendingDetection(null);
     setGeneratedCode(null);
-    setShowPRConfirm(false);
     setPrResult(null);
 
     try {
@@ -209,16 +208,10 @@ export default function Home() {
         `/api/github/tree?owner=${encodeURIComponent(
           owner
         )}&repo=${encodeURIComponent(repo)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch repository");
-      }
+      if (!response.ok) throw new Error("Failed to fetch repository");
 
       const data = await response.json();
       setRepoStatus(data.status);
@@ -240,103 +233,94 @@ export default function Home() {
     const steps = [];
 
     if (continueFromPause) {
-      steps.push("Proceeding with overwrite...");
-      steps.push("Preparing component structure...");
-      steps.push("Generating 404 page code...");
-      steps.push("✓ 404 page ready for deployment");
-      return steps;
+      return [
+        "Proceeding with overwrite...",
+        "Preparing component structure...",
+        "Generating 404 page code...",
+        "✓ 404 page ready for deployment",
+      ];
     }
 
     steps.push("Analyzing repository structure...");
 
     if (!detector.isNextJs()) {
-      steps.push("✗ Next.js not found");
-      steps.push("⚠ This repository is not a Next.js project");
-      return steps;
+      return [
+        ...steps,
+        "✗ Next.js not found",
+        "⚠ This repository is not a Next.js project",
+      ];
     }
 
-    steps.push("✓ Next.js framework detected");
+    steps.push("✓ Next.js framework detected", "Identifying router type...");
 
-    steps.push("Identifying router type...");
     const router = detector.detectRouter();
     if (!router) {
-      steps.push("✗ No router found");
-      steps.push("⚠ Unable to detect Next.js router configuration");
-      return steps;
+      return [
+        ...steps,
+        "✗ No router found",
+        "⚠ Unable to detect Next.js router configuration",
+      ];
     }
+
     steps.push(
       router === "app" ? "✓ App Router detected" : "✓ Pages Router detected"
     );
-
     steps.push("Checking language configuration...");
+
     const lang = detector.detectLanguage();
     steps.push(
       lang === "ts" ? "✓ TypeScript detected" : "✓ JavaScript detected"
     );
-
     steps.push("Scanning CSS framework...");
+
     const css = detector.detectCSSFramework();
     steps.push(css ? `✓ ${css} detected` : "✓ Plain CSS detected");
-
     steps.push("Detecting existing 404 page...");
-    const existing = detector.checkExisting404();
 
+    const existing = detector.checkExisting404();
     if (existing) {
       steps.push(`✓ Found ${existing}`);
       if (!skipGeneration) {
-        steps.push("⚠ Existing 404 page found - awaiting confirmation");
-        return steps;
+        return [...steps, "⚠ Existing 404 page found - awaiting confirmation"];
       }
       steps.push("Proceeding with overwrite...");
     } else {
       steps.push("✓ No existing 404 page");
     }
 
-    steps.push("Preparing component structure...");
-    steps.push("Generating 404 page code...");
-    steps.push("✓ 404 page ready for deployment");
-
-    return steps;
+    return [
+      ...steps,
+      "Preparing component structure...",
+      "Generating 404 page code...",
+      "✓ 404 page ready for deployment",
+    ];
   };
 
   const generateCode = async (detectionResult) => {
     if (!selectedTemplate) return;
 
-    setIsGenerating(true);
-
     try {
       const template = templates.find((t) => t.id === selectedTemplate);
-      if (!template) {
-        throw new Error("Template not found");
-      }
-
-      const TemplateComponent = template.component;
-      const templateCodeString = TemplateComponent.toString();
+      if (!template) throw new Error("Template not found");
 
       const response = await fetch("/api/generate-404", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           template: selectedTemplate,
           theme: selectedTheme,
           detection: detectionResult,
-          templateCode: templateCodeString,
+          templateCode: template.component.toString(),
         }),
       });
 
-      if (!response.ok) {
-        throw new Error("Failed to generate code");
-      }
+      if (!response.ok) throw new Error("Failed to generate code");
 
       const data = await response.json();
       setGeneratedCode(data);
-      setShowPRConfirm(true);
+      setActiveDialog("pr_confirm");
     } catch (error) {
       console.error("Error generating code:", error);
-    } finally {
-      setIsGenerating(false);
     }
   };
 
@@ -344,8 +328,9 @@ export default function Home() {
     setSelectedTemplate(templateId);
     setSelectedTheme(theme);
     setShowTemplateSelector(false);
-    if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
     setIsProcessing(true);
+    setShowLoader("processing");
+    if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
   };
 
   const handleLoadingComplete = async () => {
@@ -354,71 +339,70 @@ export default function Home() {
     const detector = new RepoDetector(repoData.tree, repoData.packageJson);
     const detectionResult = detector.detect();
 
+    setShowLoader(null);
+    if (inputRef.current) inputRef.current.removeAttribute("readonly");
+
     if (detectionResult.error) {
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
       return;
     }
 
     if (detectionResult.has404 && !pendingDetection) {
       setPendingDetection(detectionResult);
-      setShowOverwriteConfirm(true);
+      setActiveDialog("overwrite_confirm");
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
     } else {
       await generateCode(detectionResult);
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
       setPendingDetection(null);
     }
   };
 
   const handleOverwriteConfirm = async () => {
-    setShowOverwriteConfirm(false);
+    setActiveDialog(null);
     setIsProcessing(true);
-
-    if (pendingDetection) {
-      await generateCode(pendingDetection);
-    }
+    setShowLoader("processing");
+    if (pendingDetection) await generateCode(pendingDetection);
   };
 
-  const handleOverwriteCancel = () => {
-    setShowOverwriteConfirm(false);
-    setPendingDetection(null);
-    setSelectedTemplate(null);
-    setSelectedTheme("light");
+  const handleDownloadCode = () => {
+    if (!generatedCode) return;
+
+    const blob = new Blob([generatedCode.code], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = generatedCode.targetFile.split("/").pop();
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleCreatePR = async () => {
     if (!generatedCode) return;
 
-    setShowPRConfirm(false);
-    setShowPRSteps(true);
+    setActiveDialog(null);
+    setShowLoader("pr_creating");
 
-    const steps = [
+    setPrSteps([
       "Preparing Pull Request...",
       "Creating new branch...",
       "Committing changes...",
       "Uploading file to repository...",
       "Opening Pull Request...",
       "✓ Pull Request created successfully",
-    ];
-
-    setPrSteps(steps);
-    setIsCreatingPR(true);
+    ]);
 
     try {
       const repoFullName = selectedRepo || url.replace("github.com/", "");
       const [owner, repo] = repoFullName.split("/");
       const token = await authService.getGitHubToken();
-
       const template = templates.find((t) => t.id === selectedTemplate);
 
       const response = await fetch("/api/github/create-pr", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           owner,
           repo,
@@ -437,34 +421,28 @@ export default function Home() {
 
       const data = await response.json();
       setPrResult(data);
+      setActiveDialog("pr_success");
     } catch (error) {
       console.error("Error creating PR:", error);
       setPrResult({ error: error.message });
+      setActiveDialog("pr_error");
     } finally {
-      setIsCreatingPR(false);
-      setShowPRSteps(false);
+      setShowLoader(null);
     }
-  };
-
-  const handleCancelPR = () => {
-    setShowPRConfirm(false);
-    setGeneratedCode(null);
   };
 
   const handleSubmit = () => {
-    if (!isValid || isProcessing) return;
+    const canSubmit =
+      isValid &&
+      selectedTemplate &&
+      (repoStatus === "public" || (repoStatus === "private" && user));
 
-    if (repoStatus === "private" && !user) {
-      return;
-    }
+    if (!canSubmit || isProcessing) return;
+    if (repoStatus === "private" && !user) return;
 
-    if (!selectedTemplate) {
-      setShowTemplateSelector(true);
-      return;
-    }
-
-    if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
     setIsProcessing(true);
+    setShowLoader("processing");
+    if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
   };
 
   const handleConnectGitHub = async () => {
@@ -484,20 +462,332 @@ export default function Home() {
       setRepos([]);
       setSelectedRepo("");
       setRepoData(null);
-      setShowOverwriteConfirm(false);
+      setActiveDialog(null);
       setPendingDetection(null);
       setGeneratedCode(null);
-      setShowPRConfirm(false);
       setPrResult(null);
     } catch (error) {
       console.error("Logout error:", error);
     }
   };
 
-  const showPrivateMessage =
-    isValid && repoStatus === "private" && !user && !isProcessing;
+  const handleCancelDialog = (dialogType) => {
+    setActiveDialog(null);
+
+    switch (dialogType) {
+      case "overwrite_confirm":
+        setPendingDetection(null);
+        setSelectedTemplate(null);
+        setSelectedTheme("light");
+        setShowTemplateSelector(true);
+        setIsProcessing(false);
+        break;
+
+      case "pr_confirm":
+        setGeneratedCode(null);
+        setSelectedTemplate(null);
+        setSelectedTheme("light");
+        setShowTemplateSelector(true);
+        setIsProcessing(false);
+        break;
+
+      case "private_auth":
+      case "not_nextjs":
+        if (!user) {
+          setUrl("");
+          setSelectedRepo("");
+        }
+        setIsValid(false);
+        setRepoStatus(null);
+        setRepoData(null);
+        setShowTemplateSelector(false);
+        setSelectedTemplate(null);
+        setSelectedTheme("light");
+        break;
+
+      default:
+        break;
+    }
+  };
+
+  const renderDialogs = () => {
+    switch (activeDialog) {
+      case "overwrite_confirm":
+        return (
+          <AlertDialog
+            open={true}
+            onOpenChange={() => handleCancelDialog("overwrite_confirm")}
+          >
+            <AlertDialogContent className="border-neutral-200">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-neutral-900">
+                  Existing 404 Page Detected
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-neutral-600">
+                  Found existing file:{" "}
+                  <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
+                    {pendingDetection?.existing404Path}
+                  </code>
+                  <br />
+                  <br />
+                  Do you want to replace it with the new template?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel
+                  onClick={() => handleCancelDialog("overwrite_confirm")}
+                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  Cancel
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleOverwriteConfirm}
+                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  Yes, Replace
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        );
+
+      case "pr_confirm":
+        return (
+          <AlertDialog
+            open={true}
+            onOpenChange={() => handleCancelDialog("pr_confirm")}
+          >
+            <AlertDialogContent className="border-neutral-200 max-w-2xl">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-neutral-900">
+                  404 Page Generated Successfully
+                </AlertDialogTitle>
+              </AlertDialogHeader>
+              <div className="px-6 py-4">
+                <div className="space-y-3">
+                  <p className="text-sm text-neutral-600">
+                    Generated custom 404 page for:{" "}
+                    <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
+                      {generatedCode?.targetFile}
+                    </code>
+                  </p>
+                  <p className="text-sm text-neutral-600">
+                    Configuration:{" "}
+                    {generatedCode?.detection?.language === "ts"
+                      ? "TypeScript"
+                      : "JavaScript"}{" "}
+                    · {generatedCode?.detection?.cssFramework} ·{" "}
+                    {generatedCode?.detection?.router === "app"
+                      ? "App Router"
+                      : "Pages Router"}
+                  </p>
+                  {!user && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <p className="text-sm text-blue-900 font-medium">
+                        Quick tip
+                      </p>
+                      <p className="text-sm text-blue-700 mt-1">
+                        Download the code to add it manually, or connect GitHub
+                        for automatic Pull Request creation.
+                      </p>
+                    </div>
+                  )}
+                  <p className="text-sm font-medium text-neutral-900 mt-4">
+                    Choose how to add this page:
+                  </p>
+                </div>
+              </div>
+              <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+                <AlertDialogCancel
+                  onClick={() => handleCancelDialog("pr_confirm")}
+                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-1"
+                >
+                  Cancel
+                </AlertDialogCancel>
+                <Button
+                  onClick={handleDownloadCode}
+                  variant="outline"
+                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-2"
+                >
+                  <Download className="w-4 h-4 mr-2" />
+                  Download Code
+                </Button>
+                {user ? (
+                  <AlertDialogAction
+                    onClick={handleCreatePR}
+                    className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
+                  >
+                    <Github className="w-4 h-4 mr-2" />
+                    Create Pull Request
+                  </AlertDialogAction>
+                ) : (
+                  <AlertDialogAction
+                    onClick={handleConnectGitHub}
+                    disabled={isAuthLoading}
+                    className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
+                  >
+                    <Github className="h-4 w-4 mr-2" />
+                    {isAuthLoading ? "Connecting..." : "Connect GitHub"}
+                  </AlertDialogAction>
+                )}
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        );
+
+      case "private_auth":
+        return (
+          <AlertDialog
+            open={true}
+            onOpenChange={() => handleCancelDialog("private_auth")}
+          >
+            <AlertDialogContent className="border-neutral-200">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-neutral-900">
+                  Private Repository Access
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-neutral-600">
+                  This repository is private. Connect your GitHub account to
+                  continue.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel
+                  onClick={() => handleCancelDialog("private_auth")}
+                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  Cancel
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleConnectGitHub}
+                  disabled={isAuthLoading}
+                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  <Github className="h-4 w-4 mr-2" />
+                  {isAuthLoading ? "Connecting..." : "Connect GitHub"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        );
+
+      case "not_nextjs":
+        return (
+          <AlertDialog
+            open={true}
+            onOpenChange={() => handleCancelDialog("not_nextjs")}
+          >
+            <AlertDialogContent className="border-neutral-200">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-neutral-900">
+                  Not a Next.js Repository
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-neutral-600">
+                  This repository doesn't appear to be a Next.js project.
+                  Nothify currently only supports Next.js applications.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogAction
+                  onClick={() => handleCancelDialog("not_nextjs")}
+                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  OK
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        );
+
+      case "pr_success":
+        return prResult && !prResult.error ? (
+          <AlertDialog open={true} onOpenChange={() => setActiveDialog(null)}>
+            <AlertDialogContent className="border-neutral-200">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-neutral-900">
+                  Pull Request Created!
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-neutral-600">
+                  PR #{prResult.pr_number} has been created successfully.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel
+                  onClick={() => setActiveDialog(null)}
+                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  Close
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => window.open(prResult.pr_url, "_blank")}
+                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  <ExternalLink className="w-4 h-4 mr-2" />
+                  View Pull Request
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null;
+
+      case "pr_error":
+        return prResult?.error ? (
+          <AlertDialog open={true} onOpenChange={() => setActiveDialog(null)}>
+            <AlertDialogContent className="border-neutral-200">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-neutral-900">
+                  Failed to Create PR
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-neutral-600">
+                  {prResult.error}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogAction
+                  onClick={() => setActiveDialog(null)}
+                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                >
+                  OK
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null;
+
+      default:
+        return null;
+    }
+  };
+
+  const renderLoader = () => {
+    switch (showLoader) {
+      case "processing":
+        return repoData ? (
+          <AILinearLoader
+            steps={generateDetectionSteps(
+              new RepoDetector(repoData.tree, repoData.packageJson),
+              !!pendingDetection,
+              !!pendingDetection
+            )}
+            active={true}
+            onDone={handleLoadingComplete}
+          />
+        ) : null;
+
+      case "pr_creating":
+        return (
+          <AILinearLoader steps={prSteps} active={true} onDone={() => {}} />
+        );
+
+      default:
+        return null;
+    }
+  };
+
   const canSubmit =
-    isValid && (repoStatus === "public" || (repoStatus === "private" && user));
+    isValid &&
+    selectedTemplate &&
+    (repoStatus === "public" || (repoStatus === "private" && user));
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-neutral-50 px-4">
@@ -546,14 +836,12 @@ export default function Home() {
                   <SelectValue placeholder="Select a GitHub repository" />
                 </div>
               </SelectTrigger>
-
               <SelectContent className="max-h-70">
                 {isRepoLoading && (
                   <div className="px-3 py-2 text-sm text-neutral-500">
                     Loading repositories…
                   </div>
                 )}
-
                 {repos.map((repo) => (
                   <SelectItem key={repo.id} value={repo.full_name}>
                     <div className="flex items-center justify-between w-full">
@@ -584,7 +872,6 @@ export default function Home() {
               <Globe className="w-4 h-4" />
               <span className="text-base">https://</span>
             </div>
-
             <Input
               ref={inputRef}
               type="text"
@@ -592,23 +879,13 @@ export default function Home() {
               value={url}
               onChange={handleInputChange}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && canSubmit && !isProcessing) {
+                if (e.key === "Enter" && canSubmit && !isProcessing)
                   handleSubmit();
-                }
               }}
-              className="
-              h-10 pl-24 pr-12 text-base rounded-lg
-              border border-neutral-300
-              placeholder:text-neutral-400
-              focus:border-neutral-500
-              focus:ring-0
-              shadow-none
-              transition-colors
-            "
+              className="h-10 pl-24 pr-12 text-base rounded-lg border border-neutral-300 placeholder:text-neutral-400 focus:border-neutral-500 focus:ring-0 shadow-none transition-colors"
               disabled={isProcessing}
               readOnly={isProcessing}
             />
-
             <Button
               onClick={handleSubmit}
               type="button"
@@ -635,196 +912,8 @@ export default function Home() {
             />
           )}
 
-        {showPrivateMessage && (
-          <div className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 flex items-center justify-between gap-4 animate-fade-in-up">
-            <p className="text-sm text-neutral-600">
-              This repository is private. Connect GitHub to continue.
-            </p>
-
-            <Button
-              onClick={handleConnectGitHub}
-              variant="outline"
-              size="sm"
-              disabled={isAuthLoading}
-              className="flex items-center gap-2 shrink-0 font-normal"
-            >
-              <Github className="h-4 w-4" />
-              {isAuthLoading ? "Connecting..." : "Connect GitHub"}
-            </Button>
-          </div>
-        )}
-
-        {isProcessing && repoData && (
-          <AILinearLoader
-            steps={generateDetectionSteps(
-              new RepoDetector(repoData.tree, repoData.packageJson),
-              !!pendingDetection,
-              !!pendingDetection
-            )}
-            active={isProcessing}
-            onDone={handleLoadingComplete}
-          />
-        )}
-
-        <AlertDialog
-          open={showOverwriteConfirm}
-          onOpenChange={setShowOverwriteConfirm}
-        >
-          <AlertDialogContent className="border-neutral-200">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="text-neutral-900">
-                Existing 404 Page Detected
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-neutral-600">
-                Found existing file:{" "}
-                <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
-                  {pendingDetection?.existing404Path}
-                </code>
-                <br />
-                <br />
-                Do you want to replace it with the new template?
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel
-                onClick={handleOverwriteCancel}
-                className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
-              >
-                Cancel
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleOverwriteConfirm}
-                className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
-              >
-                Yes, Replace
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        <AlertDialog open={showPRConfirm} onOpenChange={setShowPRConfirm}>
-          <AlertDialogContent className="border-neutral-200 max-w-2xl">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="text-neutral-900">
-                404 Page Generated Successfully
-              </AlertDialogTitle>
-            </AlertDialogHeader>
-            <div className="px-6 py-4">
-              <div className="space-y-3">
-                <p className="text-sm text-neutral-600">
-                  Generated custom 404 page for:{" "}
-                  <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
-                    {generatedCode?.targetFile}
-                  </code>
-                </p>
-                <p className="text-sm text-neutral-600">
-                  Configuration:{" "}
-                  {generatedCode?.detection?.language === "ts"
-                    ? "TypeScript"
-                    : "JavaScript"}{" "}
-                  · {generatedCode?.detection?.cssFramework} ·{" "}
-                  {generatedCode?.detection?.router === "app"
-                    ? "App Router"
-                    : "Pages Router"}
-                </p>
-                {!user && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <p className="text-sm text-amber-900 font-medium">
-                      GitHub authentication required
-                    </p>
-                    <p className="text-sm text-amber-700 mt-1">
-                      You need to connect your GitHub account to create Pull
-                      Requests.
-                    </p>
-                  </div>
-                )}
-                <p className="text-sm font-medium text-neutral-900">
-                  Ready to create a Pull Request?
-                </p>
-              </div>
-            </div>
-            <AlertDialogFooter>
-              <AlertDialogCancel
-                onClick={handleCancelPR}
-                className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
-              >
-                Cancel
-              </AlertDialogCancel>
-              {user ? (
-                <AlertDialogAction
-                  onClick={handleCreatePR}
-                  disabled={isCreatingPR}
-                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  {isCreatingPR ? "Creating PR..." : "Open Pull Request"}
-                </AlertDialogAction>
-              ) : (
-                <AlertDialogAction
-                  onClick={handleConnectGitHub}
-                  disabled={isAuthLoading}
-                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  {isAuthLoading ? "Connecting..." : "Connect GitHub"}
-                </AlertDialogAction>
-              )}
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {prResult && (
-          <div
-            className={`w-full rounded-lg border px-4 py-3 animate-fade-in-up ${
-              prResult.error
-                ? "border-red-200 bg-red-50"
-                : "border-green-200 bg-green-50"
-            }`}
-          >
-            <div className="flex items-start gap-3">
-              <div
-                className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                  prResult.error ? "bg-red-500" : "bg-green-500"
-                }`}
-              ></div>
-              <div className="flex-1 space-y-2">
-                <p
-                  className={`text-sm font-medium ${
-                    prResult.error ? "text-red-900" : "text-green-900"
-                  }`}
-                >
-                  {prResult.error
-                    ? "Failed to Create PR"
-                    : "Pull Request Created!"}
-                </p>
-                {prResult.error ? (
-                  <p className="text-sm text-red-700">{prResult.error}</p>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="text-sm text-green-700">
-                      PR #{prResult.pr_number} has been created successfully.
-                    </p>
-                    <a
-                      href={prResult.pr_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-sm font-medium text-green-800 hover:text-green-900 underline"
-                    >
-                      View Pull Request
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {showPRSteps && (
-          <AILinearLoader
-            steps={prSteps}
-            active={showPRSteps}
-            onDone={() => {}}
-          />
-        )}
+        {renderLoader()}
+        {renderDialogs()}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   FileText,
   Sparkles,
@@ -10,9 +10,21 @@ import {
   ExternalLink,
   Sun,
   Moon,
+  Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { templates } from "@/templates/404";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Button } from "@/components/ui/button";
 
 const templateIcons = {
   minimal: FileText,
@@ -30,9 +42,6 @@ export default function TemplateSelector({
   onClose,
 }) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(-1);
-  const containerRef = useRef(null);
-  const itemRefs = useRef({});
 
   const filteredTemplates = templates.filter(
     (template) =>
@@ -41,43 +50,16 @@ export default function TemplateSelector({
   );
 
   useEffect(() => {
-    setSelectedIndex(-1);
-  }, [searchQuery]);
-
-  useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && onClose) {
         e.preventDefault();
         onClose();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSelectedIndex((prev) =>
-          prev < filteredTemplates.length - 1 ? prev + 1 : 0
-        );
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSelectedIndex((prev) =>
-          prev > 0 ? prev - 1 : filteredTemplates.length - 1
-        );
-      } else if (e.key === "Enter" && filteredTemplates[selectedIndex]) {
-        e.preventDefault();
-        onSelect(filteredTemplates[selectedIndex].id, selectedTheme || "light");
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedIndex, filteredTemplates, onSelect, onClose, selectedTheme]);
-
-  useEffect(() => {
-    const selectedElement = itemRefs.current[selectedIndex];
-    if (selectedElement && containerRef.current) {
-      selectedElement.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
-    }
-  }, [selectedIndex]);
+  }, [onClose]);
 
   const handlePreview = (e, templateId, theme) => {
     e.stopPropagation();
@@ -87,123 +69,130 @@ export default function TemplateSelector({
     );
   };
 
+  const handleThemeChange = (value) => {
+    if (value && onThemeChange) {
+      onThemeChange(value);
+      if (selectedTemplate) {
+        onSelect(selectedTemplate, value);
+      }
+    }
+  };
+
   return (
     <div className="w-full rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
-      <div className="border-b border-neutral-200 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
+      <Command className="rounded-none border-none">
+        <div className="border-b border-neutral-200">
+          <CommandInput
             placeholder="Type to search templates..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 outline-none text-sm text-neutral-900 placeholder:text-neutral-400 bg-transparent focus:ring-0"
-            autoFocus
+            onValueChange={setSearchQuery}
+            className="h-10 border-none focus:ring-0"
           />
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="text-xs text-neutral-400 hover:text-neutral-600 transition-colors"
-            >
-              Esc
-            </button>
-          )}
         </div>
-      </div>
 
-      <div className="border-b border-neutral-200 px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-neutral-500 uppercase tracking-wide">
-            Theme
-          </span>
-          <div className="flex items-center gap-1 ml-auto">
-            <button
-              onClick={() => {
-                if (onThemeChange) onThemeChange("light");
-                if (selectedTemplate) onSelect(selectedTemplate, "light");
-              }}
-              className={cn(
-                "p-1.5 rounded transition-colors",
-                selectedTheme === "light"
-                  ? "bg-neutral-100 text-neutral-900"
-                  : "text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50"
-              )}
+        <CommandSeparator className="my-0" />
+
+        <div className="border-b border-neutral-200 px-4 py-3">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xs font-medium text-neutral-500 uppercase tracking-wide">
+              Theme
+            </span>
+            <ToggleGroup
+              type="single"
+              value={selectedTheme || "light"}
+              onValueChange={handleThemeChange}
+              className="gap-1"
             >
-              <Sun className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => {
-                if (onThemeChange) onThemeChange("dark");
-                if (selectedTemplate) onSelect(selectedTemplate, "dark");
-              }}
-              className={cn(
-                "p-1.5 rounded transition-colors",
-                selectedTheme === "dark"
-                  ? "bg-neutral-100 text-neutral-900"
-                  : "text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50"
-              )}
-            >
-              <Moon className="w-3.5 h-3.5" />
-            </button>
+              <ToggleGroupItem
+                value="light"
+                aria-label="Light theme"
+                className="h-8 px-3 data-[state=on]:bg-neutral-100 data-[state=on]:text-neutral-900"
+              >
+                <Sun className="w-3.5 h-3.5 mr-1.5" />
+                <span className="text-xs">Light</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="dark"
+                aria-label="Dark theme"
+                className="h-8 px-3 data-[state=on]:bg-neutral-100 data-[state=on]:text-neutral-900"
+              >
+                <Moon className="w-3.5 h-3.5 mr-1.5" />
+                <span className="text-xs">Dark</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
           </div>
         </div>
-      </div>
 
-      <div
-        ref={containerRef}
-        className="overflow-y-auto transition-all duration-200"
-        style={{ maxHeight: "360px" }}
-      >
-        <div className="py-2">
-          <div className="px-3 py-1.5 text-xs font-medium text-neutral-500 uppercase tracking-wide">
-            Templates
-          </div>
-          <div className="mt-1">
-            {filteredTemplates.map((template, index) => {
+        <CommandList className="max-h-90">
+          <CommandEmpty className="py-12 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <Search className="w-8 h-8 text-neutral-300" />
+              <p className="text-sm text-neutral-500">No templates found</p>
+              <p className="text-xs text-neutral-400">
+                Try a different search term
+              </p>
+            </div>
+          </CommandEmpty>
+
+          <CommandGroup heading="TEMPLATES" className="py-2">
+            {filteredTemplates.map((template) => {
               const Icon = templateIcons[template.id] || FileText;
               const isActive = selectedTemplate === template.id;
 
               return (
-                <div
+                <CommandItem
                   key={template.id}
+                  value={template.name}
+                  onSelect={() =>
+                    onSelect(template.id, selectedTheme || "light")
+                  }
                   className={cn(
-                    "group flex items-center gap-2 px-4 py-2.5 transition-colors",
-                    isActive ? "bg-neutral-200" : "hover:bg-neutral-100"
+                    "group flex items-center gap-3 px-4 py-2.5 cursor-pointer",
+                    isActive && "bg-neutral-200"
                   )}
                 >
-                  <button
-                    ref={(el) => (itemRefs.current[index] = el)}
-                    onClick={() =>
-                      onSelect(template.id, selectedTheme || "light")
-                    }
-                    className="flex-1 flex items-center gap-3 text-left"
-                  >
-                    <Icon className="w-4 h-4 text-neutral-700" />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-neutral-900">
-                        {template.name}
-                      </div>
-                      <div className="text-xs text-neutral-600 mt-0.5">
-                        {template.description}
-                      </div>
+                  <Icon className="w-4 h-4 text-neutral-700 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-neutral-900">
+                      {template.name}
                     </div>
+                    <div className="text-xs text-neutral-600 mt-0.5">
+                      {template.description}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
                     {isActive && (
                       <div className="w-1.5 h-1.5 rounded-full bg-neutral-900" />
                     )}
-                  </button>
-                  <button
-                    onClick={(e) =>
-                      handlePreview(e, template.id, selectedTheme || "light")
-                    }
-                    className="shrink-0 p-1.5 rounded hover:bg-neutral-300 transition-opacity opacity-0 group-hover:opacity-100"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5 text-neutral-600 hover:text-neutral-800" />
-                  </button>
-                </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={(e) =>
+                        handlePreview(e, template.id, selectedTheme || "light")
+                      }
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </CommandItem>
               );
             })}
-          </div>
+          </CommandGroup>
+        </CommandList>
+      </Command>
+
+      {onClose && (
+        <div className="border-t border-neutral-200 px-4 py-2 bg-neutral-50">
+          <p className="text-xs text-neutral-500 text-center">
+            Press{" "}
+            <kbd className="px-1.5 py-0.5 bg-white border border-neutral-200 rounded text-neutral-600">
+              Esc
+            </kbd>{" "}
+            to close
+          </p>
         </div>
-      </div>
+      )}
     </div>
   );
 }
