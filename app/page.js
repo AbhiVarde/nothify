@@ -43,6 +43,7 @@ import {
 import TemplateSelector from "@/components/template-selector";
 import { RepoDetector } from "@/lib/repo-detector";
 import { templates } from "@/templates/404";
+import Image from "next/image";
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -383,6 +384,7 @@ export default function Home() {
     if (!generatedCode) return;
 
     setActiveDialog(null);
+    setIsProcessing(true);
     setShowLoader("pr_creating");
 
     setPrSteps([
@@ -428,6 +430,7 @@ export default function Home() {
       setActiveDialog("pr_error");
     } finally {
       setShowLoader(null);
+      setIsProcessing(false);
     }
   };
 
@@ -484,11 +487,6 @@ export default function Home() {
         break;
 
       case "pr_confirm":
-        setGeneratedCode(null);
-        setSelectedTemplate(null);
-        setSelectedTheme("light");
-        setShowTemplateSelector(true);
-        setIsProcessing(false);
         break;
 
       case "private_auth":
@@ -599,7 +597,14 @@ export default function Home() {
               </div>
               <AlertDialogFooter className="flex-col sm:flex-row gap-2">
                 <AlertDialogCancel
-                  onClick={() => handleCancelDialog("pr_confirm")}
+                  onClick={() => {
+                    setActiveDialog(null);
+                    setGeneratedCode(null);
+                    setSelectedTemplate(null);
+                    setSelectedTheme("light");
+                    setShowTemplateSelector(true);
+                    setIsProcessing(false);
+                  }}
                   className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-1"
                 >
                   Cancel
@@ -799,7 +804,13 @@ export default function Home() {
         <div className="w-full max-w-160 space-y-4">
           <div className="mt-6 text-center space-y-3 mb-8">
             <div className="flex items-center justify-center gap-2">
-              <img src="/favicon.ico" alt="Nothify logo" className="w-8 h-8" />
+              <Image
+                src="/favicon.ico"
+                alt="Nothify logo"
+                width={32}
+                height={32}
+                priority
+              />
               <h1 className="text-xl font-semibold text-neutral-900">
                 Nothify
               </h1>
@@ -892,15 +903,18 @@ export default function Home() {
                   ))}
                 </SelectContent>
               </Select>
-              {showTemplateSelector && selectedRepo && (
-                <TemplateSelector
-                  onSelect={handleTemplateSelect}
-                  selectedTemplate={selectedTemplate}
-                  selectedTheme={selectedTheme}
-                  onThemeChange={setSelectedTheme}
-                  onClose={() => setShowTemplateSelector(false)}
-                />
-              )}
+              {showTemplateSelector &&
+                selectedRepo &&
+                !isProcessing &&
+                !selectedTemplate && (
+                  <TemplateSelector
+                    onSelect={handleTemplateSelect}
+                    selectedTemplate={selectedTemplate}
+                    selectedTheme={selectedTheme}
+                    onThemeChange={setSelectedTheme}
+                    onClose={() => setShowTemplateSelector(false)}
+                  />
+                )}
             </>
           ) : (
             <div className="relative">
@@ -938,7 +952,9 @@ export default function Home() {
           {showTemplateSelector &&
             !user &&
             isValid &&
-            repoStatus === "public" && (
+            repoStatus === "public" &&
+            !isProcessing &&
+            !selectedTemplate && (
               <TemplateSelector
                 onSelect={handleTemplateSelect}
                 selectedTemplate={selectedTemplate}
