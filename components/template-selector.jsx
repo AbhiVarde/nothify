@@ -2,14 +2,14 @@
 
 import { useState, useEffect } from "react";
 import {
-  FileText,
+  LayoutTemplate,
+  FileCode,
   Sparkles,
-  Layout,
-  Zap,
-  Palette,
-  ExternalLink,
+  Layers,
+  Paintbrush,
   Sun,
   Moon,
+  ExternalLink,
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,11 +27,11 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 
 const templateIcons = {
-  minimal: FileText,
-  centered: Layout,
+  minimal: FileCode,
+  centered: LayoutTemplate,
   illustrated: Sparkles,
-  simple: Zap,
-  elegant: Palette,
+  simple: Layers,
+  elegant: Paintbrush,
 };
 
 export default function TemplateSelector({
@@ -43,10 +43,8 @@ export default function TemplateSelector({
 }) {
   const [searchQuery, setSearchQuery] = useState("");
 
-  const filteredTemplates = templates.filter(
-    (template) =>
-      template.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      template.description.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredTemplates = templates.filter((template) =>
+    template.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   useEffect(() => {
@@ -56,7 +54,6 @@ export default function TemplateSelector({
         onClose();
       }
     };
-
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
@@ -79,24 +76,24 @@ export default function TemplateSelector({
   };
 
   return (
-    <div className="w-full rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
-      <Command className="rounded-none border-none">
-        <div className="border-b border-neutral-200">
-          <CommandInput
-            placeholder="Type to search templates..."
-            value={searchQuery}
-            onValueChange={setSearchQuery}
-            className="h-10 border-none focus:ring-0"
-          />
-        </div>
+    <div className="w-full overflow-hidden">
+      <Command className="bg-neutral-50 border rounded-md shadow-none">
+        <CommandInput
+          showBorder={false}
+          placeholder="Type to search templates..."
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          className="cursor-text"
+        />
 
         <CommandSeparator className="my-0" />
 
-        <div className="border-b border-neutral-200 px-4 py-3">
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-xs font-medium text-neutral-500 uppercase tracking-wide">
+        <CommandGroup className="px-2">
+          <div className="flex items-center justify-between px-2 py-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
               Theme
             </span>
+
             <ToggleGroup
               type="single"
               value={selectedTheme || "light"}
@@ -105,38 +102,37 @@ export default function TemplateSelector({
             >
               <ToggleGroupItem
                 value="light"
-                aria-label="Light theme"
-                className="h-8 px-3 data-[state=on]:bg-neutral-100 data-[state=on]:text-neutral-900"
+                className="h-7 px-2 cursor-pointer data-[state=on]:bg-neutral-200"
               >
-                <Sun className="w-3.5 h-3.5 mr-1.5" />
-                <span className="text-xs">Light</span>
+                <Sun className="w-3.5 h-3.5" />
               </ToggleGroupItem>
+
               <ToggleGroupItem
                 value="dark"
-                aria-label="Dark theme"
-                className="h-8 px-3 data-[state=on]:bg-neutral-100 data-[state=on]:text-neutral-900"
+                className="h-7 px-2 cursor-pointer data-[state=on]:bg-neutral-200"
               >
-                <Moon className="w-3.5 h-3.5 mr-1.5" />
-                <span className="text-xs">Dark</span>
+                <Moon className="w-3.5 h-3.5" />
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
-        </div>
+        </CommandGroup>
 
-        <CommandList className="max-h-90">
-          <CommandEmpty className="py-12 text-center">
+        <CommandSeparator className="my-0" />
+
+        <CommandList>
+          <CommandEmpty className="py-10 text-center">
             <div className="flex flex-col items-center gap-2">
-              <Search className="w-8 h-8 text-neutral-300" />
+              <Search className="w-7 h-7 text-neutral-300" />
               <p className="text-sm text-neutral-500">No templates found</p>
-              <p className="text-xs text-neutral-400">
-                Try a different search term
-              </p>
             </div>
           </CommandEmpty>
 
-          <CommandGroup heading="TEMPLATES" className="py-2">
+          <CommandGroup
+            heading="Templates"
+            className="px-1 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-wide **:[[cmdk-group-heading]]:text-neutral-500"
+          >
             {filteredTemplates.map((template) => {
-              const Icon = templateIcons[template.id] || FileText;
+              const Icon = templateIcons[template.id] || FileCode;
               const isActive = selectedTemplate === template.id;
 
               return (
@@ -147,34 +143,27 @@ export default function TemplateSelector({
                     onSelect(template.id, selectedTheme || "light")
                   }
                   className={cn(
-                    "group flex items-center gap-3 px-4 py-2.5 cursor-pointer",
+                    "group flex cursor-pointer items-center gap-3 rounded-md px-3 py-2",
+                    "hover:bg-neutral-100",
                     isActive && "bg-neutral-200"
                   )}
                 >
-                  <Icon className="w-4 h-4 text-neutral-700 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-neutral-900">
-                      {template.name}
-                    </div>
-                    <div className="text-xs text-neutral-600 mt-0.5">
-                      {template.description}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isActive && (
-                      <div className="w-1.5 h-1.5 rounded-full bg-neutral-900" />
-                    )}
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={(e) =>
-                        handlePreview(e, template.id, selectedTheme || "light")
-                      }
-                      className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
+                  <Icon className="w-4 h-4 text-neutral-700" />
+
+                  <span className="flex-1 text-sm text-neutral-900">
+                    {template.name}
+                  </span>
+
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={(e) =>
+                      handlePreview(e, template.id, selectedTheme || "light")
+                    }
+                    className="h-7 w-7 cursor-pointer opacity-0 transition-opacity group-hover:opacity-100"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-neutral-600" />
+                  </Button>
                 </CommandItem>
               );
             })}
@@ -183,10 +172,10 @@ export default function TemplateSelector({
       </Command>
 
       {onClose && (
-        <div className="border-t border-neutral-200 px-4 py-2 bg-neutral-50">
-          <p className="text-xs text-neutral-500 text-center">
+        <div className="pt-2 text-center">
+          <p className="text-xs text-neutral-400">
             Press{" "}
-            <kbd className="px-1.5 py-0.5 bg-white border border-neutral-200 rounded text-neutral-600">
+            <kbd className="px-1.5 py-0.5 bg-neutral-100 rounded border text-neutral-600">
               Esc
             </kbd>{" "}
             to close
