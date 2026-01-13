@@ -918,10 +918,11 @@ export default function Home() {
             </>
           ) : (
             <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-neutral-400 pointer-events-none z-10">
+              <div className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 items-center gap-2 text-neutral-400 pointer-events-none">
                 <Globe className="w-4 h-4" />
                 <span className="text-base">https://</span>
               </div>
+
               <Input
                 ref={inputRef}
                 type="text"
@@ -932,17 +933,18 @@ export default function Home() {
                   if (e.key === "Enter" && canSubmit && !isProcessing)
                     handleSubmit();
                 }}
-                className="h-10 pl-24 pr-12 text-base rounded-lg border border-neutral-300 placeholder:text-neutral-400 focus:border-neutral-500 focus:ring-0 shadow-none transition-colors"
                 disabled={isProcessing}
                 readOnly={isProcessing}
+                className="h-10 pl-24 pr-12 text-base rounded-md border border-neutral-200 bg-neutral-50 placeholder:text-neutral-400 shadow-none transition-colors focus:border-neutral-400 focus:ring-0 cursor-text"
               />
+
               <Button
                 onClick={handleSubmit}
                 type="button"
                 size="icon-sm"
                 variant={canSubmit ? "default" : "outline"}
                 disabled={!canSubmit || isProcessing}
-                className="absolute right-2 top-1/2 -translate-y-1/2"
+                className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
               >
                 <CornerDownLeft className="w-4 h-4" />
               </Button>
