@@ -80,11 +80,6 @@ export default function Home() {
   }, [user]);
 
   useEffect(() => {
-    if (user) fetchRepos();
-  }, [user]);
-
-  // ✅ ADD THIS NEW useEffect
-  useEffect(() => {
     if (repos.length > 0) {
       const autoSelectRepo = sessionStorage.getItem("nothify_auto_select_repo");
       if (autoSelectRepo) {
@@ -260,6 +255,15 @@ export default function Home() {
       const data = await response.json();
       setRepoStatus(data.status);
       setRepoData(data);
+
+      const detector = new RepoDetector(data.tree, data.packageJson);
+      if (!detector.isNextJs()) {
+        setRepoStatus("not_nextjs");
+        setShowTemplateSelector(false);
+        setActiveDialog("not_nextjs");
+        return;
+      }
+
       setShowTemplateSelector(true);
     } catch (error) {
       console.error("Error fetching repo:", error);
@@ -336,6 +340,13 @@ export default function Home() {
       return;
     }
 
+    if (detection.error) {
+      console.error("Detection error:", detection.error);
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      return;
+    }
+
     try {
       const template = templates.find((t) => t.id === selectedTemplate);
       if (!template) {
@@ -391,9 +402,10 @@ export default function Home() {
 
     setDetectionResult(result);
 
-    if (result.error) {
+    if (result.error || !result.router) {
       setIsProcessing(false);
       setLoaderType(null);
+      setActiveDialog("not_nextjs");
       if (inputRef.current) inputRef.current.removeAttribute("readonly");
       return;
     }
@@ -417,8 +429,6 @@ export default function Home() {
   };
 
   const handleOverwriteComplete = () => {
-    console.log("Overwrite complete, detectionResult:", detectionResult);
-    console.log("selectedTemplate:", selectedTemplate);
     setLoaderType(null);
 
     if (!detectionResult) {
@@ -783,6 +793,22 @@ export default function Home() {
         );
 
       case "not_nextjs":
+        const getErrorMessage = () => {
+          if (!detectionResult) {
+            return "This repository doesn't appear to be a Next.js project. Nothify currently only supports Next.js applications.";
+          }
+
+          if (detectionResult.isNextJs && !detectionResult.router) {
+            return "Unable to detect the Next.js router configuration (App Router or Pages Router). Please ensure your repository has either an 'app' or 'pages' directory with proper Next.js structure.";
+          }
+
+          if (!detectionResult.isNextJs) {
+            return "This repository doesn't appear to be a Next.js project. Nothify currently only supports Next.js applications.";
+          }
+
+          return "Unable to process this repository. Please ensure it's a valid Next.js project with proper structure.";
+        };
+
         return (
           <AlertDialog
             open={true}
@@ -791,11 +817,12 @@ export default function Home() {
             <AlertDialogContent className="border-neutral-200">
               <AlertDialogHeader>
                 <AlertDialogTitle className="text-neutral-900">
-                  Not a Next.js Repository
+                  {detectionResult?.isNextJs && !detectionResult?.router
+                    ? "Router Configuration Not Found"
+                    : "Not a Next.js Repository"}
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-neutral-600">
-                  This repository doesn't appear to be a Next.js project.
-                  Nothify currently only supports Next.js applications.
+                  {getErrorMessage()}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
