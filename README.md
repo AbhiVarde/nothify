@@ -21,6 +21,7 @@ Nothify is an intelligent agent that analyzes Next.js repositories, generates cu
 | Template Library | 5 customizable templates with light and dark theme variants |
 | GitHub OAuth | Secure authentication via Appwrite for repository access |
 | Automatic PR Creation | Creates branch, commits changes, and opens pull request autonomously |
+| Automatic Forking | Automatically forks repositories you don’t own before creating PRs |
 | Download Code | Export generated code without GitHub account requirement |
 | Private Repository Support | Full access and modification of private repositories |
 | Conflict Detection | Identifies existing 404 pages and prompts before overwriting |
