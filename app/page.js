@@ -602,6 +602,28 @@ export default function Home() {
     }
   };
 
+  const needsForkRequired = () => {
+    if (!user) return false;
+
+    const needsForkFlag = sessionStorage.getItem("nothify_needs_fork");
+    if (needsForkFlag) return true;
+
+    if (selectedRepo) {
+      const [owner] = selectedRepo.split("/");
+      return owner.toLowerCase() !== user.login?.toLowerCase();
+    }
+
+    if (url) {
+      const match = url.match(/github\.com\/([^/]+)/);
+      if (match) {
+        const originalOwner = match[1];
+        return originalOwner.toLowerCase() !== user.login?.toLowerCase();
+      }
+    }
+
+    return false;
+  };
+
   const renderDialogs = () => {
     if (loaderType) return null;
 
@@ -732,7 +754,7 @@ export default function Home() {
                   >
                     <Github className="w-4 h-4" />
                     <span>
-                      {sessionStorage.getItem("nothify_needs_fork")
+                      {needsForkRequired()
                         ? "Fork & Create PR"
                         : "Create Pull Request"}
                     </span>
