@@ -79,12 +79,56 @@ export default function Home() {
     if (user) fetchRepos();
   }, [user]);
 
+  useEffect(() => {
+    if (user) fetchRepos();
+  }, [user]);
+
+  // ✅ ADD THIS NEW useEffect
+  useEffect(() => {
+    if (repos.length > 0) {
+      const autoSelectRepo = sessionStorage.getItem("nothify_auto_select_repo");
+      if (autoSelectRepo) {
+        sessionStorage.removeItem("nothify_auto_select_repo");
+        const matchingRepo = repos.find((r) => r.full_name === autoSelectRepo);
+        if (matchingRepo) {
+          setSelectedRepo(matchingRepo.full_name);
+        } else {
+          sessionStorage.setItem("nothify_needs_fork", autoSelectRepo);
+        }
+      }
+    }
+  }, [repos]);
+
   const checkUser = async () => {
     try {
       const currentUser = await authService.getCurrentUser();
       if (currentUser) {
         setUser(currentUser);
         await authService.handleOAuthCallback();
+
+        const pendingPR = sessionStorage.getItem("nothify_pending_pr");
+        if (pendingPR) {
+          try {
+            const state = JSON.parse(pendingPR);
+            sessionStorage.removeItem("nothify_pending_pr");
+
+            setUrl(state.url);
+            setRepoData(state.repoData);
+            setDetectionResult(state.detectionResult);
+            setGeneratedCode(state.generatedCode);
+            setSelectedTemplate(state.selectedTemplate);
+            setSelectedTheme(state.selectedTheme);
+            setIsValid(true);
+            setRepoStatus(state.repoStatus);
+
+            const repoFullName = state.url.replace("github.com/", "");
+            sessionStorage.setItem("nothify_auto_select_repo", repoFullName);
+
+            setActiveDialog("pr_confirm");
+          } catch (err) {
+            console.error("Error restoring state:", err);
+          }
+        }
       }
     } catch (error) {
       console.error("Error checking user:", error);
@@ -287,7 +331,6 @@ export default function Home() {
   };
 
   const generateCode = async (detection) => {
-
     if (!selectedTemplate) {
       console.error("No template selected");
       return;
@@ -361,6 +404,7 @@ export default function Home() {
       setIsProcessing(false);
       if (inputRef.current) inputRef.current.removeAttribute("readonly");
     } else {
+      setLoaderType(null);
       generateCode(result);
     }
   };
@@ -411,10 +455,28 @@ export default function Home() {
     setLoaderType("pr_creation");
 
     try {
-      const repoFullName = selectedRepo || url.replace("github.com/", "");
-      const [owner, repo] = repoFullName.split("/");
+      const needsFork = sessionStorage.getItem("nothify_needs_fork");
+      let repoFullName = selectedRepo || url.replace("github.com/", "");
+      let [owner, repo] = repoFullName.split("/");
+
       const token = await authService.getGitHubToken();
       const template = templates.find((t) => t.id === selectedTemplate);
+
+      if (needsFork && user) {
+        const forkResponse = await fetch("/api/github/fork", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ owner, repo, token }),
+        });
+
+        if (!forkResponse.ok) {
+          throw new Error("Failed to fork repository");
+        }
+
+        const forkData = await forkResponse.json();
+        owner = forkData.owner.login;
+        sessionStorage.removeItem("nothify_needs_fork");
+      }
 
       const response = await fetch("/api/github/create-pr", {
         method: "POST",
@@ -466,6 +528,23 @@ export default function Home() {
   const handleConnectGitHub = async () => {
     try {
       setIsAuthLoading(true);
+
+      if (generatedCode && url) {
+        const currentState = {
+          url,
+          repoData,
+          detectionResult,
+          generatedCode,
+          selectedTemplate,
+          selectedTheme,
+          repoStatus,
+        };
+        sessionStorage.setItem(
+          "nothify_pending_pr",
+          JSON.stringify(currentState)
+        );
+      }
+
       await authService.loginWithGitHub();
     } catch (error) {
       console.error("GitHub auth error:", error);
@@ -583,6 +662,19 @@ export default function Home() {
                       ? "App Router"
                       : "Pages Router"}
                   </p>
+
+                  {user && sessionStorage.getItem("nothify_needs_fork") && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <p className="text-sm text-blue-900 font-medium">
+                        Fork Required
+                      </p>
+                      <p className="text-sm text-blue-700 mt-1">
+                        This repository is not owned by you. We'll fork it to
+                        your account and create a PR from your fork.
+                      </p>
+                    </div>
+                  )}
+
                   {!user && (
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                       <p className="text-sm text-blue-900 font-medium">
@@ -594,6 +686,7 @@ export default function Home() {
                       </p>
                     </div>
                   )}
+
                   <p className="text-sm font-medium text-neutral-900 mt-4">
                     Choose how to add this page:
                   </p>
@@ -608,6 +701,7 @@ export default function Home() {
                     setSelectedTheme("light");
                     setShowTemplateSelector(true);
                     setIsProcessing(false);
+                    sessionStorage.removeItem("nothify_needs_fork");
                   }}
                   className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-1"
                 >
@@ -627,7 +721,11 @@ export default function Home() {
                     className="inline-flex items-center gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
                   >
                     <Github className="w-4 h-4" />
-                    <span>Create Pull Request</span>
+                    <span>
+                      {sessionStorage.getItem("nothify_needs_fork")
+                        ? "Fork & Create PR"
+                        : "Create Pull Request"}
+                    </span>
                   </AlertDialogAction>
                 ) : (
                   <AlertDialogAction
@@ -797,16 +895,30 @@ export default function Home() {
         );
 
       case "pr_creation":
+        const needsForkForLoader = sessionStorage.getItem("nothify_needs_fork");
+
         return (
           <AILinearLoader
-            steps={[
-              "Preparing Pull Request...",
-              "Creating new branch...",
-              "Committing changes...",
-              "Uploading file to repository...",
-              "Opening Pull Request...",
-              "✓ Pull Request created successfully",
-            ]}
+            steps={
+              needsForkForLoader
+                ? [
+                    "Forking repository to your account...",
+                    "Preparing Pull Request...",
+                    "Creating new branch...",
+                    "Committing changes...",
+                    "Uploading file to repository...",
+                    "Opening Pull Request...",
+                    "✓ Pull Request created successfully",
+                  ]
+                : [
+                    "Preparing Pull Request...",
+                    "Creating new branch...",
+                    "Committing changes...",
+                    "Uploading file to repository...",
+                    "Opening Pull Request...",
+                    "✓ Pull Request created successfully",
+                  ]
+            }
             active={true}
             onDone={() => {}}
           />
