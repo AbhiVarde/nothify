@@ -937,7 +937,7 @@ export default function Home() {
   return (
     <div className="min-h-screen flex flex-col bg-neutral-50 px-4">
       <div className="flex-1 flex items-center justify-center">
-        <div className="w-full max-w-160 space-y-4">
+        <div className="w-full max-w-170 space-y-4">
           <div className="mt-6 text-center space-y-3 mb-8">
             <div className="flex items-center justify-center gap-2">
               <Image
@@ -952,22 +952,27 @@ export default function Home() {
               </h1>
             </div>
 
-            <p className="text-sm text-neutral-600 max-w-xl mx-auto">
-              Autonomous 404 page generator for Next.js repositories. Paste a
-              GitHub repo, choose a template, and Nothify adds the file and
-              opens a pull request.
+            <p className="text-sm text-neutral-600 mx-auto leading-relaxed">
+              Autonomous 404 page generator for Next.js repositories. Paste any
+              GitHub repo, choose a template, and Nothify detects your setup,
+              generates the code, and opens a pull request even for repos you
+              don't own.
             </p>
 
-            <div className="flex flex-wrap justify-center gap-2 text-xs text-neutral-500">
+            <div className="flex flex-wrap justify-center gap-2 text-xs text-neutral-500 mx-auto">
               {[
+                "Auto-Detects Setup",
                 "App & Pages Router",
                 "TypeScript & JavaScript",
-                "Tailwind · MUI · CSS · More",
+                "Tailwind · MUI · CSS",
                 "Auto PR Creation",
+                "Fork Support",
+                "Public & Private Repos",
+                "Smart Overwrite",
               ].map((item) => (
                 <span
                   key={item}
-                  className="rounded-md bg-neutral-100 px-2 py-1"
+                  className="rounded-md bg-neutral-100 px-2 py-1 whitespace-nowrap"
                 >
                   {item}
                 </span>
