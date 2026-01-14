@@ -695,7 +695,7 @@ export default function Home() {
                       : "Pages Router"}
                   </p>
 
-                  {user && sessionStorage.getItem("nothify_needs_fork") && (
+                  {user && needsForkRequired() && (
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                       <p className="text-sm text-blue-900 font-medium">
                         Fork Required
