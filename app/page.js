@@ -62,13 +62,12 @@ export default function Home() {
 
   const [repoData, setRepoData] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [pendingDetection, setPendingDetection] = useState(null);
   const [generatedCode, setGeneratedCode] = useState(null);
   const [prResult, setPrResult] = useState(null);
-  const [prSteps, setPrSteps] = useState([]);
 
   const [activeDialog, setActiveDialog] = useState(null);
-  const [showLoader, setShowLoader] = useState(null);
+  const [detectionResult, setDetectionResult] = useState(null);
+  const [loaderType, setLoaderType] = useState(null);
 
   const githubRepoRegex = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/;
 
@@ -184,9 +183,9 @@ export default function Home() {
     setSelectedTemplate(null);
     setSelectedTheme("light");
     setActiveDialog(null);
-    setPendingDetection(null);
     setGeneratedCode(null);
     setPrResult(null);
+    setDetectionResult(null);
 
     await validateAndCheckRepo(val);
   };
@@ -197,9 +196,9 @@ export default function Home() {
     setSelectedTemplate(null);
     setSelectedTheme("light");
     setActiveDialog(null);
-    setPendingDetection(null);
     setGeneratedCode(null);
     setPrResult(null);
+    setDetectionResult(null);
 
     try {
       const [owner, repo] = repoFullName.split("/");
@@ -226,14 +225,8 @@ export default function Home() {
     }
   };
 
-  const generateDetectionSteps = (
-    detector,
-    skipGeneration = false,
-    continueFromPause = false
-  ) => {
-    const steps = [];
-
-    if (continueFromPause) {
+  const generateDetectionSteps = (detector, isOverwriteFlow = false) => {
+    if (isOverwriteFlow) {
       return [
         "Proceeding with overwrite...",
         "Preparing component structure...",
@@ -242,7 +235,7 @@ export default function Home() {
       ];
     }
 
-    steps.push("Analyzing repository structure...");
+    const steps = ["Analyzing repository structure..."];
 
     if (!detector.isNextJs()) {
       return [
@@ -281,14 +274,10 @@ export default function Home() {
     const existing = detector.checkExisting404();
     if (existing) {
       steps.push(`✓ Found ${existing}`);
-      if (!skipGeneration) {
-        return [...steps, "⚠ Existing 404 page found - awaiting confirmation"];
-      }
-      steps.push("Proceeding with overwrite...");
-    } else {
-      steps.push("✓ No existing 404 page");
+      return [...steps, "⚠ Existing 404 page found - awaiting confirmation"];
     }
 
+    steps.push("✓ No existing 404 page");
     return [
       ...steps,
       "Preparing component structure...",
@@ -297,12 +286,19 @@ export default function Home() {
     ];
   };
 
-  const generateCode = async (detectionResult) => {
-    if (!selectedTemplate) return;
+  const generateCode = async (detection) => {
+
+    if (!selectedTemplate) {
+      console.error("No template selected");
+      return;
+    }
 
     try {
       const template = templates.find((t) => t.id === selectedTemplate);
-      if (!template) throw new Error("Template not found");
+      if (!template) {
+        console.error("Template not found:", selectedTemplate);
+        throw new Error("Template not found");
+      }
 
       const response = await fetch("/api/generate-404", {
         method: "POST",
@@ -310,18 +306,28 @@ export default function Home() {
         body: JSON.stringify({
           template: selectedTemplate,
           theme: selectedTheme,
-          detection: detectionResult,
+          detection: detection,
           templateCode: template.component.toString(),
         }),
       });
 
-      if (!response.ok) throw new Error("Failed to generate code");
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("API error:", errorText);
+        throw new Error("Failed to generate code");
+      }
 
       const data = await response.json();
+
       setGeneratedCode(data);
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+
       setActiveDialog("pr_confirm");
     } catch (error) {
       console.error("Error generating code:", error);
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
     }
   };
 
@@ -330,40 +336,57 @@ export default function Home() {
     setSelectedTheme(theme);
     setShowTemplateSelector(false);
     setIsProcessing(true);
-    setShowLoader("processing");
+    setLoaderType("initial_detection");
     if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
   };
 
-  const handleLoadingComplete = async () => {
+  const handleInitialDetectionComplete = () => {
     if (!repoData) return;
 
     const detector = new RepoDetector(repoData.tree, repoData.packageJson);
-    const detectionResult = detector.detect();
+    const result = detector.detect();
 
-    setShowLoader(null);
-    if (inputRef.current) inputRef.current.removeAttribute("readonly");
+    setDetectionResult(result);
 
-    if (detectionResult.error) {
+    if (result.error) {
       setIsProcessing(false);
+      setLoaderType(null);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
       return;
     }
 
-    if (detectionResult.has404 && !pendingDetection) {
-      setPendingDetection(detectionResult);
+    if (result.has404) {
+      setLoaderType(null);
       setActiveDialog("overwrite_confirm");
       setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
     } else {
-      await generateCode(detectionResult);
-      setIsProcessing(false);
-      setPendingDetection(null);
+      generateCode(result);
     }
   };
 
-  const handleOverwriteConfirm = async () => {
+  const handleOverwriteConfirm = () => {
     setActiveDialog(null);
     setIsProcessing(true);
-    setShowLoader("processing");
-    if (pendingDetection) await generateCode(pendingDetection);
+    setLoaderType("overwrite_generation");
+    if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
+  };
+
+  const handleOverwriteComplete = () => {
+    console.log("Overwrite complete, detectionResult:", detectionResult);
+    console.log("selectedTemplate:", selectedTemplate);
+    setLoaderType(null);
+
+    if (!detectionResult) {
+      console.error("No detection result available");
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      return;
+    }
+
+    setTimeout(() => {
+      generateCode(detectionResult);
+    }, 100);
   };
 
   const handleDownloadCode = () => {
@@ -385,16 +408,7 @@ export default function Home() {
 
     setActiveDialog(null);
     setIsProcessing(true);
-    setShowLoader("pr_creating");
-
-    setPrSteps([
-      "Preparing Pull Request...",
-      "Creating new branch...",
-      "Committing changes...",
-      "Uploading file to repository...",
-      "Opening Pull Request...",
-      "✓ Pull Request created successfully",
-    ]);
+    setLoaderType("pr_creation");
 
     try {
       const repoFullName = selectedRepo || url.replace("github.com/", "");
@@ -423,13 +437,14 @@ export default function Home() {
 
       const data = await response.json();
       setPrResult(data);
+      setLoaderType(null);
       setActiveDialog("pr_success");
+      setIsProcessing(false);
     } catch (error) {
       console.error("Error creating PR:", error);
       setPrResult({ error: error.message });
+      setLoaderType(null);
       setActiveDialog("pr_error");
-    } finally {
-      setShowLoader(null);
       setIsProcessing(false);
     }
   };
@@ -444,7 +459,7 @@ export default function Home() {
     if (repoStatus === "private" && !user) return;
 
     setIsProcessing(true);
-    setShowLoader("processing");
+    setLoaderType("initial_detection");
     if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
   };
 
@@ -466,7 +481,7 @@ export default function Home() {
       setSelectedRepo("");
       setRepoData(null);
       setActiveDialog(null);
-      setPendingDetection(null);
+      setDetectionResult(null);
       setGeneratedCode(null);
       setPrResult(null);
     } catch (error) {
@@ -477,45 +492,34 @@ export default function Home() {
   const handleCancelDialog = (dialogType) => {
     setActiveDialog(null);
 
-    switch (dialogType) {
-      case "overwrite_confirm":
-        setPendingDetection(null);
-        setSelectedTemplate(null);
-        setSelectedTheme("light");
-        setShowTemplateSelector(true);
-        setIsProcessing(false);
-        break;
-
-      case "pr_confirm":
-        break;
-
-      case "private_auth":
-      case "not_nextjs":
-        if (!user) {
-          setUrl("");
-          setSelectedRepo("");
-        }
-        setIsValid(false);
-        setRepoStatus(null);
-        setRepoData(null);
-        setShowTemplateSelector(false);
-        setSelectedTemplate(null);
-        setSelectedTheme("light");
-        break;
-
-      default:
-        break;
+    if (dialogType === "overwrite_confirm") {
+      setDetectionResult(null);
+      setSelectedTemplate(null);
+      setSelectedTheme("light");
+      setShowTemplateSelector(true);
+      setIsProcessing(false);
+      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+    } else if (dialogType === "private_auth" || dialogType === "not_nextjs") {
+      if (!user) {
+        setUrl("");
+        setSelectedRepo("");
+      }
+      setIsValid(false);
+      setRepoStatus(null);
+      setRepoData(null);
+      setShowTemplateSelector(false);
+      setSelectedTemplate(null);
+      setSelectedTheme("light");
     }
   };
 
   const renderDialogs = () => {
+    if (loaderType) return null;
+
     switch (activeDialog) {
       case "overwrite_confirm":
         return (
-          <AlertDialog
-            open={true}
-            onOpenChange={() => handleCancelDialog("overwrite_confirm")}
-          >
+          <AlertDialog open={true}>
             <AlertDialogContent className="border-neutral-200">
               <AlertDialogHeader>
                 <AlertDialogTitle className="text-neutral-900">
@@ -524,7 +528,7 @@ export default function Home() {
                 <AlertDialogDescription className="text-neutral-600">
                   Found existing file:{" "}
                   <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
-                    {pendingDetection?.existing404Path}
+                    {detectionResult?.existing404Path}
                   </code>
                   <br />
                   <br />
@@ -769,23 +773,43 @@ export default function Home() {
   };
 
   const renderLoader = () => {
-    switch (showLoader) {
-      case "processing":
-        return repoData ? (
-          <AILinearLoader
-            steps={generateDetectionSteps(
-              new RepoDetector(repoData.tree, repoData.packageJson),
-              !!pendingDetection,
-              !!pendingDetection
-            )}
-            active={true}
-            onDone={handleLoadingComplete}
-          />
-        ) : null;
+    if (!repoData) return null;
 
-      case "pr_creating":
+    const detector = new RepoDetector(repoData.tree, repoData.packageJson);
+
+    switch (loaderType) {
+      case "initial_detection":
         return (
-          <AILinearLoader steps={prSteps} active={true} onDone={() => {}} />
+          <AILinearLoader
+            steps={generateDetectionSteps(detector, false)}
+            active={true}
+            onDone={handleInitialDetectionComplete}
+          />
+        );
+
+      case "overwrite_generation":
+        return (
+          <AILinearLoader
+            steps={generateDetectionSteps(detector, true)}
+            active={true}
+            onDone={handleOverwriteComplete}
+          />
+        );
+
+      case "pr_creation":
+        return (
+          <AILinearLoader
+            steps={[
+              "Preparing Pull Request...",
+              "Creating new branch...",
+              "Committing changes...",
+              "Uploading file to repository...",
+              "Opening Pull Request...",
+              "✓ Pull Request created successfully",
+            ]}
+            active={true}
+            onDone={() => {}}
+          />
         );
 
       default:
@@ -906,7 +930,8 @@ export default function Home() {
               {showTemplateSelector &&
                 selectedRepo &&
                 !isProcessing &&
-                !selectedTemplate && (
+                !selectedTemplate &&
+                !loaderType && (
                   <TemplateSelector
                     onSelect={handleTemplateSelect}
                     selectedTemplate={selectedTemplate}
@@ -956,7 +981,8 @@ export default function Home() {
             isValid &&
             repoStatus === "public" &&
             !isProcessing &&
-            !selectedTemplate && (
+            !selectedTemplate &&
+            !loaderType && (
               <TemplateSelector
                 onSelect={handleTemplateSelect}
                 selectedTemplate={selectedTemplate}
