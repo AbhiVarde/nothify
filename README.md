@@ -12,6 +12,10 @@ Nothify is an intelligent agent that analyzes Next.js repositories, generates cu
 
 **Live Demo:** [nothify.abhivarde.in](https://nothify.abhivarde.in)
 
+## Why Nothify?
+
+Many Next.js apps still ship with the default 404 page. Nothify solves this by autonomously generating custom 404 pages that match your exact setup-no configuration needed.
+
 ## Features
 
 | Feature | Description |
@@ -21,10 +25,11 @@ Nothify is an intelligent agent that analyzes Next.js repositories, generates cu
 | Template Library | 5 customizable templates with light and dark theme variants |
 | GitHub OAuth | Secure authentication via Appwrite for repository access |
 | Automatic PR Creation | Creates branch, commits changes, and opens pull request autonomously |
-| Automatic Forking | Automatically forks repositories you don’t own before creating PRs |
+| Automatic Forking | Automatically forks repositories you don't own before creating PRs |
 | Download Code | Export generated code without GitHub account requirement |
 | Private Repository Support | Full access and modification of private repositories |
 | Conflict Detection | Identifies existing 404 pages and prompts before overwriting |
+| Stateful OAuth | Preserves template selection and configuration through GitHub authentication |
 
 ## Technology Stack
 
@@ -78,99 +83,97 @@ Nothify provides **5 professionally designed templates**, each available in both
 
 Users can preview each template before selection and toggle between themes to match their project design.
 
-## Agent Workflow
+## How It Works
 
-### Public Repository Flow
+### Flow 1: Public Repo You Own
+
 ```
-1. User pastes GitHub repository URL
-   ↓
-2. System validates URL format
-   ↓
-3. Fetches repository structure via GitHub API
-   ↓
-4. Detects Next.js framework (validates compatibility)
-   ↓
-5. Analyzes project configuration:
-   - Router type (App/Pages)
-   - Language (TypeScript/JavaScript)
-   - CSS framework
-   ↓
-6. User selects template (5 options) and theme (light/dark)
-   ↓
-7. AI generates custom 404 page code matching project stack
-   ↓
-8. Checks for existing 404 file
-   ↓
-9. User chooses action:
-   Option A: Download Code
-   - Downloads generated file directly
-   - Manual integration (no GitHub account required)
-   
-   Option B: Create Pull Request
-   - Requires GitHub OAuth connection
-   - Proceeds to automated PR workflow
-   ↓
-10. If PR selected:
-    - Authenticates via GitHub OAuth
-    - Creates timestamped feature branch
-    - Commits generated file with descriptive message
-    - Opens pull request with detailed description
-    ↓
-11. Deployment ready
+Paste github.com/you/your-repo
+         ↓
+Select a template
+         ↓
+Nothify detects router, language, and styling
+         ↓
+404 page generated
+         ↓
+Choose action:
+  • Download code (no login required)
+  • Connect GitHub → PR created directly
+         ↓
+No forks. No re-selection. State preserved through OAuth.
 ```
 
-### Private Repository Flow
+**Key Feature:** Template selection and configuration persist when you connect GitHub—no need to start over.
+
+### Flow 2: Public Repo You Don't Own
+
 ```
-1. User connects GitHub account via OAuth
-   ↓
-2. Selects private repository from dropdown
-   ↓
-3. System fetches repository with authenticated access
-   ↓
-4. Detects Next.js framework (validates compatibility)
-   ↓
-5. Analyzes project configuration
-   ↓
-6. User selects template (5 options) and theme (light/dark)
-   ↓
-7. AI generates custom 404 page code
-   ↓
-8. Checks for existing 404 file
-   ↓
-9. User chooses action:
-   Option A: Download Code
-   - Downloads generated file directly
-   - Manual integration
-   
-   Option B: Create Pull Request
-   - Already authenticated
-   - Proceeds directly to PR creation
-   ↓
-10. If PR selected:
-    - Creates timestamped feature branch
-    - Commits generated file
-    - Opens pull request with write permissions
-    ↓
-11. Deployment ready
+Paste github.com/org/project
+         ↓
+Select a template
+         ↓
+Connect GitHub
+         ↓
+Nothify detects you don't own it
+         ↓
+Automatically forks to your account
+         ↓
+Opens a clean, review-ready PR
 ```
 
-### Download-Only Workflow
+**Key Feature:** Automatic forking with clear UI feedback—completely hands-off.
 
-For users who prefer not to connect GitHub or want manual control:
+### Flow 3: Private Repository
+
 ```
-1. Complete repository analysis (steps 1-5 from public flow)
-   ↓
-2. Select template and theme
-   ↓
-3. AI generates code
-   ↓
-4. Click "Download Code" button
-   ↓
-5. Receive generated file (not-found.tsx or 404.jsx)
-   ↓
-6. Manually add file to your project
-   ↓
-7. Commit and deploy using your preferred workflow
+Paste private repo URL
+         ↓
+Nothify detects restricted access
+         ↓
+Connect GitHub
+         ↓
+Select repo from dropdown
+         ↓
+Generate 404 page
+         ↓
+Choose action:
+  • Download code
+  • Create PR
 ```
+
+**Key Feature:** Works end-to-end with private repositories using OAuth permissions.
+
+## Quick Start
+
+1. **Visit** [nothify.abhivarde.in](https://nothify.abhivarde.in)
+2. **Paste** your Next.js GitHub repository URL
+3. **Select** a template and theme
+4. **Download** code or connect GitHub to create a PR
+
+That's it. Nothify handles the rest.
+
+## Technical Details
+
+### Repository Analysis
+- Validates Next.js compatibility
+- Detects router type (App Router or Pages Router)
+- Identifies TypeScript or JavaScript
+- Recognizes CSS framework in use
+- Checks for existing 404 pages
+
+### Code Generation
+- AI-powered generation via Groq
+- Matches exact project configuration
+- Follows Next.js best practices
+- Maintains consistent styling with your project
+
+### GitHub Integration
+- OAuth authentication via Appwrite
+- Timestamped feature branches
+- Descriptive commit messages
+- Detailed pull request descriptions
+- Write access for private repositories
+
+## License
 
 This project is licensed under the [MIT License](https://opensource.org/licenses/MIT) by [Abhi Varde](https://abhivarde.in)
