@@ -14,7 +14,7 @@ import {
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import AILinearLoader from "@/components/ui/ai-linear-loader";
+import AILinearLoader from "@/components/ai-linear-loader";
 import {
   Select,
   SelectContent,

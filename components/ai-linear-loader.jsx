@@ -1,10 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 
-export default function AILinearLoader({
-  steps,
-  active,
-  onDone,
-}) {
+export default function AILinearLoader({ steps, active, onDone }) {
   const [visibleLines, setVisibleLines] = useState([]);
   const [scrollPosition, setScrollPosition] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -63,7 +59,7 @@ export default function AILinearLoader({
       <div className="relative">
         <div
           ref={codeContainerRef}
-          className="font-mono text-xs overflow-hidden w-full h-35 relative rounded-lg bg-neutral-50 border border-neutral-200 scroll-smooth"
+          className="font-mono text-xs overflow-hidden w-full h-35 relative rounded-lg bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 scroll-smooth"
         >
           <div>
             {visibleLines.map((line) => (
@@ -71,7 +67,7 @@ export default function AILinearLoader({
                 key={`${line.number}-${line.text}`}
                 className="flex h-7 items-center px-3 animate-fade-in-up"
               >
-                <div className="text-neutral-400 pr-3 select-none w-6 text-right">
+                <div className="text-neutral-400 dark:text-neutral-600 pr-3 select-none w-6 text-right">
                   {line.number}.&nbsp;
                 </div>
                 <div
@@ -90,7 +86,7 @@ export default function AILinearLoader({
           </div>
         </div>
 
-        <div className="absolute top-0 left-0 right-0 h-8 pointer-events-none rounded-t-lg bg-linear-to-b from-neutral-50 to-transparent" />
+        <div className="absolute top-0 left-0 right-0 h-8 pointer-events-none rounded-t-lg bg-linear-to-b from-neutral-50 to-transparent dark:bg-linear-to-b dark:from-neutral-950 dark:to-transparent" />
       </div>
     </div>
   );
