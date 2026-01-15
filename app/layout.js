@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "Nothify - AI-Powered 404 Page Generator for Next.js",
+  title: "Nothify - Autonomous 404 Page Generator for Next.js | AI-Powered GitHub Integration",
   description:
-    "AI-powered agent for autonomous 404 page generation and GitHub integration. Automatically detects your Next.js stack, generates custom error pages, and creates pull requests.",
+    "Paste any Next.js GitHub repo, choose a template, and Nothify autonomously detects your setup, generates a custom 404 page, and creates a PR. Works with public, private, and forked repositories. No configuration needed.",
   keywords: [
     "404 page generator",
     "Next.js error pages",
@@ -23,10 +23,18 @@ export const metadata = {
     "GitHub automation",
     "custom 404 page",
     "Next.js tools",
-    "error page templates",
+    "autonomous agent",
     "automatic PR creation",
+    "GitHub forking",
+    "private repository",
+    "App Router 404",
+    "Pages Router 404",
     "TypeScript 404 page",
     "Tailwind CSS 404",
+    "Next.js templates",
+    "error page templates",
+    "Groq AI",
+    "GitHub OAuth",
   ],
   authors: [{ name: "Abhi Varde", url: "https://abhivarde.in" }],
   creator: "Abhi Varde",
@@ -36,9 +44,9 @@ export const metadata = {
     canonical: "/",
   },
   openGraph: {
-    title: "Nothify - AI-Powered 404 Page Generator for Next.js",
+    title: "Nothify - Autonomous 404 Page Generator for Next.js",
     description:
-      "AI-powered agent for autonomous 404 page generation and GitHub integration. Automatically detects your Next.js stack, generates custom error pages, and creates pull requests.",
+      "Paste any GitHub repo, choose a template, and Nothify autonomously generates a custom 404 page matching your exact setup. Handles public repos, private repos, and automatic forking. Download code or create PR instantly.",
     url: "https://nothify.abhivarde.in",
     siteName: "Nothify",
     locale: "en_US",
@@ -48,17 +56,17 @@ export const metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Nothify - AI-Powered 404 Page Generator",
+        alt: "Nothify - Autonomous 404 Page Generator with AI-Powered GitHub Integration",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Nothify - AI-Powered 404 Page Generator for Next.js",
+    title: "Nothify - Autonomous 404 Page Generator for Next.js",
     description:
-      "AI-powered agent for autonomous 404 page generation and GitHub integration. Automatically detects your Next.js stack and creates custom error pages.",
+      "Paste any Next.js repo, choose a template, and Nothify detects your setup, generates a custom 404, and creates a PR. Works with public/private repos. State preserved through OAuth.",
     images: ["/og-image.png"],
-    creator: "@abhivarde",
+    creator: "@varde_abhi",
   },
   robots: {
     index: true,
@@ -82,6 +90,7 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <head>
         <link rel="canonical" href="https://nothify.abhivarde.in" />
+        <meta name="theme-color" content="#000000" />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
