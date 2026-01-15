@@ -1218,12 +1218,12 @@ export default function Home() {
             </a>
             &nbsp;·&nbsp;built and maintained by&nbsp;
             <a
-              href="https://abhivarde.in"
+              href="https://x.com/varde_abhi"
               target="_blank"
               rel="noreferrer"
               className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
-              abhivarde.in
+              Abhi Varde
             </a>
           </p>
           <p>
