@@ -1,5 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,7 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "Nothify - Autonomous 404 Page Generator for Next.js | AI-Powered GitHub Integration",
+  title:
+    "Nothify - Autonomous 404 Page Generator for Next.js | AI-Powered GitHub Integration",
   description:
     "Paste any Next.js GitHub repo, choose a template, and Nothify autonomously detects your setup, generates a custom 404 page, and creates a PR. Works with public, private, and forked repositories. No configuration needed.",
   keywords: [
@@ -87,16 +89,22 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="canonical" href="https://nothify.abhivarde.in" />
-        <meta name="theme-color" content="#000000" />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {children}
-        <Analytics />
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          {children}
+          <Analytics />
+        </ThemeProvider>
       </body>
     </html>
   );

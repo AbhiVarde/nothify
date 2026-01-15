@@ -44,6 +44,7 @@ import TemplateSelector from "@/components/template-selector";
 import { RepoDetector } from "@/lib/repo-detector";
 import { templates } from "@/templates/404";
 import Image from "next/image";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -631,14 +632,14 @@ export default function Home() {
       case "overwrite_confirm":
         return (
           <AlertDialog open={true}>
-            <AlertDialogContent className="border-neutral-200">
+            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
               <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900">
+                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
                   Existing 404 Page Detected
                 </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600">
+                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
                   Found existing file:{" "}
-                  <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
+                  <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono text-neutral-900 dark:text-neutral-100">
                     {detectionResult?.existing404Path}
                   </code>
                   <br />
@@ -649,7 +650,7 @@ export default function Home() {
               <AlertDialogFooter>
                 <AlertDialogCancel
                   onClick={() => handleCancelDialog("overwrite_confirm")}
-                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
                 >
                   Cancel
                 </AlertDialogCancel>
@@ -670,21 +671,21 @@ export default function Home() {
             open={true}
             onOpenChange={() => handleCancelDialog("pr_confirm")}
           >
-            <AlertDialogContent className="border-neutral-200 max-w-2xl">
+            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800 max-w-2xl">
               <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900">
+                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
                   404 Page Generated Successfully
                 </AlertDialogTitle>
               </AlertDialogHeader>
               <div className="px-6 py-4">
                 <div className="space-y-3">
-                  <p className="text-sm text-neutral-600">
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
                     Generated custom 404 page for:{" "}
-                    <code className="text-xs bg-neutral-100 px-1.5 py-0.5 rounded font-mono text-neutral-900">
+                    <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono text-neutral-900 dark:text-neutral-100">
                       {generatedCode?.targetFile}
                     </code>
                   </p>
-                  <p className="text-sm text-neutral-600">
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
                     Configuration:{" "}
                     {generatedCode?.detection?.language === "ts"
                       ? "TypeScript"
@@ -696,11 +697,11 @@ export default function Home() {
                   </p>
 
                   {user && needsForkRequired() && (
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                      <p className="text-sm text-blue-900 font-medium">
+                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                      <p className="text-sm text-blue-900 dark:text-blue-100 font-medium">
                         Fork Required
                       </p>
-                      <p className="text-sm text-blue-700 mt-1">
+                      <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
                         This repository is not owned by you. We'll fork it to
                         your account and create a PR from your fork.
                       </p>
@@ -708,18 +709,18 @@ export default function Home() {
                   )}
 
                   {!user && (
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                      <p className="text-sm text-blue-900 font-medium">
+                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                      <p className="text-sm text-blue-900 dark:text-blue-100 font-medium">
                         Quick tip
                       </p>
-                      <p className="text-sm text-blue-700 mt-1">
+                      <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
                         Download the code to add it manually, or connect GitHub
                         for automatic Pull Request creation.
                       </p>
                     </div>
                   )}
 
-                  <p className="text-sm font-medium text-neutral-900 mt-4">
+                  <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-4">
                     Choose how to add this page:
                   </p>
                 </div>
@@ -735,14 +736,14 @@ export default function Home() {
                     setIsProcessing(false);
                     sessionStorage.removeItem("nothify_needs_fork");
                   }}
-                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-1"
+                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-1"
                 >
                   Cancel
                 </AlertDialogCancel>
                 <Button
                   onClick={handleDownloadCode}
                   variant="outline"
-                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-2"
+                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-2"
                 >
                   <Download className="w-4 h-4 mr-2" />
                   Download Code
@@ -750,7 +751,7 @@ export default function Home() {
                 {user ? (
                   <AlertDialogAction
                     onClick={handleCreatePR}
-                    className="inline-flex items-center gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
+                    className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
                   >
                     <Github className="w-4 h-4" />
                     <span>
@@ -763,7 +764,7 @@ export default function Home() {
                   <AlertDialogAction
                     onClick={handleConnectGitHub}
                     disabled={isAuthLoading}
-                    className="inline-flex items-center gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
+                    className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
                   >
                     <Github className="w-4 h-4" />
                     <span>
@@ -782,12 +783,12 @@ export default function Home() {
             open={true}
             onOpenChange={() => handleCancelDialog("private_auth")}
           >
-            <AlertDialogContent className="border-neutral-200">
+            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
               <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900">
+                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
                   Private Repository Access
                 </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600">
+                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
                   This repository is private. Connect your GitHub account to
                   continue.
                 </AlertDialogDescription>
@@ -795,14 +796,14 @@ export default function Home() {
               <AlertDialogFooter>
                 <AlertDialogCancel
                   onClick={() => handleCancelDialog("private_auth")}
-                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
                 >
                   Cancel
                 </AlertDialogCancel>
                 <AlertDialogAction
                   onClick={handleConnectGitHub}
                   disabled={isAuthLoading}
-                  className="inline-flex items-center gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0"
                 >
                   <Github className="h-4 w-4" />
                   <span>
@@ -836,14 +837,14 @@ export default function Home() {
             open={true}
             onOpenChange={() => handleCancelDialog("not_nextjs")}
           >
-            <AlertDialogContent className="border-neutral-200">
+            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
               <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900">
+                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
                   {detectionResult?.isNextJs && !detectionResult?.router
                     ? "Router Configuration Not Found"
                     : "Not a Next.js Repository"}
                 </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600">
+                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
                   {getErrorMessage()}
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -862,19 +863,19 @@ export default function Home() {
       case "pr_success":
         return prResult && !prResult.error ? (
           <AlertDialog open={true} onOpenChange={() => setActiveDialog(null)}>
-            <AlertDialogContent className="border-neutral-200">
+            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
               <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900">
+                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
                   Pull Request Created!
                 </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600">
+                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
                   PR #{prResult.pr_number} has been created successfully.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel
                   onClick={() => setActiveDialog(null)}
-                  className="border-neutral-300 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
                 >
                   Close
                 </AlertDialogCancel>
@@ -893,12 +894,12 @@ export default function Home() {
       case "pr_error":
         return prResult?.error ? (
           <AlertDialog open={true} onOpenChange={() => setActiveDialog(null)}>
-            <AlertDialogContent className="border-neutral-200">
+            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
               <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900">
+                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
                   Failed to Create PR
                 </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600">
+                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
                   {prResult.error}
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -984,7 +985,7 @@ export default function Home() {
     (repoStatus === "public" || (repoStatus === "private" && user));
 
   return (
-    <div className="min-h-screen flex flex-col bg-neutral-50 px-4">
+    <div className="min-h-screen flex flex-col bg-neutral-50 dark:bg-neutral-950 px-4">
       <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-170 space-y-4">
           <div className="mt-6 text-center space-y-3 mb-8">
@@ -996,19 +997,19 @@ export default function Home() {
                 height={32}
                 priority
               />
-              <h1 className="text-xl font-semibold text-neutral-900">
+              <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">
                 Nothify
               </h1>
             </div>
 
-            <p className="text-sm text-neutral-600 mx-auto leading-relaxed">
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 mx-auto leading-relaxed">
               Autonomous 404 page generator for Next.js repositories. Paste any
               GitHub repo, choose a template, and Nothify detects your setup,
               generates the code, and opens a pull request even for repos you
               don't own.
             </p>
 
-            <div className="flex flex-wrap justify-center gap-2 text-xs text-neutral-500 mx-auto">
+            <div className="flex flex-wrap justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 mx-auto">
               {[
                 "Auto-Detects Setup",
                 "App & Pages Router",
@@ -1021,7 +1022,7 @@ export default function Home() {
               ].map((item) => (
                 <span
                   key={item}
-                  className="rounded-md bg-neutral-100 px-2 py-1 whitespace-nowrap"
+                  className="rounded-md bg-neutral-100 dark:bg-neutral-800 px-2 py-1 whitespace-nowrap"
                 >
                   {item}
                 </span>
@@ -1034,20 +1035,20 @@ export default function Home() {
               <Breadcrumb>
                 <BreadcrumbList className="gap-2">
                   <BreadcrumbItem className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-neutral-200 flex items-center justify-center">
-                      <User className="w-4 h-4 text-neutral-600" />
+                    <div className="w-8 h-8 rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center">
+                      <User className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
                     </div>
                   </BreadcrumbItem>
                   <BreadcrumbItem>
-                    <BreadcrumbLink className="text-neutral-500 hover:text-neutral-900 cursor-pointer text-sm">
+                    <BreadcrumbLink className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer text-sm">
                       {user.name || user.email?.split("@")[0] || "User"}
                     </BreadcrumbLink>
                   </BreadcrumbItem>
-                  <BreadcrumbSeparator className="text-neutral-500">
+                  <BreadcrumbSeparator className="text-neutral-500 dark:text-neutral-600">
                     &gt;
                   </BreadcrumbSeparator>
                   <BreadcrumbItem>
-                    <BreadcrumbPage className="text-neutral-900 text-sm">
+                    <BreadcrumbPage className="text-neutral-900 dark:text-neutral-100 text-sm">
                       Select Repository
                     </BreadcrumbPage>
                   </BreadcrumbItem>
@@ -1057,7 +1058,7 @@ export default function Home() {
                 onClick={handleLogout}
                 variant="ghost"
                 size="sm"
-                className="text-neutral-600 hover:text-neutral-900"
+                className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
               >
                 <LogOut className="w-4 h-4" />
               </Button>
@@ -1067,15 +1068,15 @@ export default function Home() {
           {user ? (
             <>
               <Select value={selectedRepo} onValueChange={handleRepoSelect}>
-                <SelectTrigger className="h-10">
+                <SelectTrigger className="h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
                   <div className="flex items-center gap-2">
-                    <Github className="w-4 h-4 text-neutral-600" />
+                    <Github className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />{" "}
                     <SelectValue placeholder="Select a GitHub repository" />
                   </div>
                 </SelectTrigger>
                 <SelectContent className="max-h-70">
                   {isRepoLoading && (
-                    <div className="px-3 py-2 text-sm text-neutral-500">
+                    <div className="px-3 py-2 text-sm text-neutral-500 dark:text-neutral-400">
                       Loading repositories…
                     </div>
                   )}
@@ -1084,7 +1085,7 @@ export default function Home() {
                       <div className="flex items-center justify-between w-full">
                         <span>{repo.full_name}</span>
                         {repo.private && (
-                          <span className="ml-2 text-xs text-neutral-400">
+                          <span className="ml-2 text-xs text-neutral-400 dark:text-neutral-500">
                             Private
                           </span>
                         )}
@@ -1110,8 +1111,10 @@ export default function Home() {
           ) : (
             <div className="relative">
               <div className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 items-center gap-2 text-neutral-400 pointer-events-none">
-                <Globe className="w-4 h-4" />
-                <span className="text-base">https://</span>
+                <Globe className="w-4 h-4 text-neutral-400 dark:text-neutral-500" />{" "}
+                <span className="text-base text-neutral-400 dark:text-neutral-500">
+                  https://
+                </span>
               </div>
 
               <Input
@@ -1126,7 +1129,7 @@ export default function Home() {
                 }}
                 disabled={isProcessing}
                 readOnly={isProcessing}
-                className="h-10 pl-24 pr-12 text-base rounded-md border border-neutral-200 bg-neutral-50 placeholder:text-neutral-400 shadow-none transition-colors focus:border-neutral-400 focus:ring-0 cursor-text"
+                className="h-10 pl-24 pr-12 text-base rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 shadow-none transition-colors focus:border-neutral-400 dark:focus:border-neutral-600 focus:ring-0 cursor-text"
               />
 
               <Button
@@ -1164,14 +1167,14 @@ export default function Home() {
       </div>
 
       <footer className="mt-8 pb-6">
-        <div className="text-center text-sm text-neutral-500 space-y-2">
+        <div className="text-center text-sm text-neutral-500 dark:text-neutral-400 space-y-2">
           <p>
             Built with&nbsp;
             <a
               href="https://appwrite.io"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               Appwrite
             </a>
@@ -1180,7 +1183,7 @@ export default function Home() {
               href="https://ui.shadcn.com"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               shadcn/ui
             </a>
@@ -1189,7 +1192,7 @@ export default function Home() {
               href="https://groq.com"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               Groq
             </a>
@@ -1198,19 +1201,18 @@ export default function Home() {
               href="https://vercel.com/docs/ai"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               Vercel AI SDK
             </a>
           </p>
-
           <p>
             Deployed on&nbsp;
             <a
               href="https://vercel.com"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               Vercel
             </a>
@@ -1219,19 +1221,18 @@ export default function Home() {
               href="https://abhivarde.in"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               abhivarde.in
             </a>
           </p>
-
           <p>
             Also check out the open-source animated UI library&nbsp;
             <a
               href="https://syncui.design"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               Sync UI
             </a>
@@ -1239,6 +1240,10 @@ export default function Home() {
           </p>
         </div>
       </footer>
+
+      <div className="fixed top-4 right-4 z-50">
+        <ThemeToggle />
+      </div>
     </div>
   );
 }
