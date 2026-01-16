@@ -1,20 +1,14 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { authService } from "@/lib/auth";
-import {
-  CornerDownLeft,
-  Github,
-  LogOut,
-  Globe,
-  User,
-  ExternalLink,
-  Download,
-} from "lucide-react";
+import { RepoDetector } from "@/lib/repo-detector";
+import { templates } from "@/templates/404";
+import { CornerDownLeft, Github, Globe, LogOut, User } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import AILinearLoader from "@/components/ai-linear-loader";
 import {
   Select,
   SelectContent,
@@ -24,27 +18,23 @@ import {
 } from "@/components/ui/select";
 import {
   Breadcrumb,
-  BreadcrumbList,
   BreadcrumbItem,
   BreadcrumbLink,
+  BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import AILinearLoader from "@/components/ai-linear-loader";
 import TemplateSelector from "@/components/template-selector";
-import { RepoDetector } from "@/lib/repo-detector";
-import { templates } from "@/templates/404";
-import Image from "next/image";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { OverwriteDialog } from "@/components/dialogs/OverwriteDialog";
+import {
+  PRErrorDialog,
+  PRSuccessDialog,
+} from "@/components/dialogs/PRResultDialogs";
+import { NotNextJsDialog } from "@/components/dialogs/NotNextJsDialog";
+import { PrivateAuthDialog } from "@/components/dialogs/PrivateAuthDialog";
+import { PRConfirmDialog } from "@/components/dialogs/PRConfirmDialog";
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -539,6 +529,7 @@ export default function Home() {
   const handleConnectGitHub = async () => {
     try {
       setIsAuthLoading(true);
+      setLoaderType("github_auth");
 
       if (generatedCode && url) {
         const currentState = {
@@ -560,6 +551,7 @@ export default function Home() {
     } catch (error) {
       console.error("GitHub auth error:", error);
       setIsAuthLoading(false);
+      setLoaderType(null);
     }
   };
 
@@ -631,288 +623,66 @@ export default function Home() {
     switch (activeDialog) {
       case "overwrite_confirm":
         return (
-          <AlertDialog open={true}>
-            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-                  Existing 404 Page Detected
-                </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
-                  Found existing file:{" "}
-                  <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono text-neutral-900 dark:text-neutral-100">
-                    {detectionResult?.existing404Path}
-                  </code>
-                  <br />
-                  <br />
-                  Do you want to replace it with the new template?
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel
-                  onClick={() => handleCancelDialog("overwrite_confirm")}
-                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  Cancel
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleOverwriteConfirm}
-                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  Yes, Replace
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <OverwriteDialog
+            detectionResult={detectionResult}
+            onConfirm={handleOverwriteConfirm}
+            onCancel={() => handleCancelDialog("overwrite_confirm")}
+          />
         );
 
       case "pr_confirm":
         return (
-          <AlertDialog
-            open={true}
-            onOpenChange={() => handleCancelDialog("pr_confirm")}
-          >
-            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800 max-w-2xl">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-                  404 Page Generated Successfully
-                </AlertDialogTitle>
-              </AlertDialogHeader>
-              <div className="px-6 py-4">
-                <div className="space-y-3">
-                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                    Generated custom 404 page for:{" "}
-                    <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono text-neutral-900 dark:text-neutral-100">
-                      {generatedCode?.targetFile}
-                    </code>
-                  </p>
-                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                    Configuration:{" "}
-                    {generatedCode?.detection?.language === "ts"
-                      ? "TypeScript"
-                      : "JavaScript"}{" "}
-                    · {generatedCode?.detection?.cssFramework} ·{" "}
-                    {generatedCode?.detection?.router === "app"
-                      ? "App Router"
-                      : "Pages Router"}
-                  </p>
-
-                  {user && needsForkRequired() && (
-                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
-                      <p className="text-sm text-blue-900 dark:text-blue-100 font-medium">
-                        Fork Required
-                      </p>
-                      <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
-                        This repository is not owned by you. We'll fork it to
-                        your account and create a PR from your fork.
-                      </p>
-                    </div>
-                  )}
-
-                  {!user && (
-                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
-                      <p className="text-sm text-blue-900 dark:text-blue-100 font-medium">
-                        Quick tip
-                      </p>
-                      <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
-                        Download the code to add it manually, or connect GitHub
-                        for automatic Pull Request creation.
-                      </p>
-                    </div>
-                  )}
-
-                  <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-4">
-                    Choose how to add this page:
-                  </p>
-                </div>
-              </div>
-              <AlertDialogFooter className="flex-col sm:flex-row gap-2">
-                <AlertDialogCancel
-                  onClick={() => {
-                    setActiveDialog(null);
-                    setGeneratedCode(null);
-                    setSelectedTemplate(null);
-                    setSelectedTheme("light");
-                    setShowTemplateSelector(true);
-                    setIsProcessing(false);
-                    sessionStorage.removeItem("nothify_needs_fork");
-                  }}
-                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-1"
-                >
-                  Cancel
-                </AlertDialogCancel>
-                <Button
-                  onClick={handleDownloadCode}
-                  variant="outline"
-                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-2"
-                >
-                  <Download className="w-4 h-4 mr-2" />
-                  Download Code
-                </Button>
-                {user ? (
-                  <AlertDialogAction
-                    onClick={handleCreatePR}
-                    className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
-                  >
-                    <Github className="w-4 h-4" />
-                    <span>
-                      {needsForkRequired()
-                        ? "Fork & Create PR"
-                        : "Create Pull Request"}
-                    </span>
-                  </AlertDialogAction>
-                ) : (
-                  <AlertDialogAction
-                    onClick={handleConnectGitHub}
-                    disabled={isAuthLoading}
-                    className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0 sm:order-3"
-                  >
-                    <Github className="w-4 h-4" />
-                    <span>
-                      {isAuthLoading ? "Connecting..." : "Connect GitHub"}
-                    </span>
-                  </AlertDialogAction>
-                )}
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <PRConfirmDialog
+            generatedCode={generatedCode}
+            user={user}
+            needsFork={needsForkRequired()}
+            isAuthLoading={isAuthLoading}
+            onCancel={() => {
+              setActiveDialog(null);
+              setGeneratedCode(null);
+              setSelectedTemplate(null);
+              setSelectedTheme("light");
+              setShowTemplateSelector(true);
+              setIsProcessing(false);
+              sessionStorage.removeItem("nothify_needs_fork");
+            }}
+            onDownload={handleDownloadCode}
+            onCreatePR={handleCreatePR}
+            onConnectGitHub={handleConnectGitHub}
+          />
         );
 
       case "private_auth":
         return (
-          <AlertDialog
-            open={true}
-            onOpenChange={() => handleCancelDialog("private_auth")}
-          >
-            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-                  Private Repository Access
-                </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
-                  This repository is private. Connect your GitHub account to
-                  continue.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel
-                  onClick={() => handleCancelDialog("private_auth")}
-                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  Cancel
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleConnectGitHub}
-                  disabled={isAuthLoading}
-                  className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  <Github className="h-4 w-4" />
-                  <span>
-                    {isAuthLoading ? "Connecting..." : "Connect GitHub"}
-                  </span>
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <PrivateAuthDialog
+            isAuthLoading={isAuthLoading}
+            onCancel={() => handleCancelDialog("private_auth")}
+            onConnect={handleConnectGitHub}
+          />
         );
 
       case "not_nextjs":
-        const getErrorMessage = () => {
-          if (!detectionResult) {
-            return "This repository doesn't appear to be a Next.js project. Nothify currently only supports Next.js applications.";
-          }
-
-          if (detectionResult.isNextJs && !detectionResult.router) {
-            return "Unable to detect the Next.js router configuration (App Router or Pages Router). Please ensure your repository has either an 'app' or 'pages' directory with proper Next.js structure.";
-          }
-
-          if (!detectionResult.isNextJs) {
-            return "This repository doesn't appear to be a Next.js project. Nothify currently only supports Next.js applications.";
-          }
-
-          return "Unable to process this repository. Please ensure it's a valid Next.js project with proper structure.";
-        };
-
         return (
-          <AlertDialog
-            open={true}
-            onOpenChange={() => handleCancelDialog("not_nextjs")}
-          >
-            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-                  {detectionResult?.isNextJs && !detectionResult?.router
-                    ? "Router Configuration Not Found"
-                    : "Not a Next.js Repository"}
-                </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
-                  {getErrorMessage()}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogAction
-                  onClick={() => handleCancelDialog("not_nextjs")}
-                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  OK
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <NotNextJsDialog
+            detectionResult={detectionResult}
+            onClose={() => handleCancelDialog("not_nextjs")}
+          />
         );
 
       case "pr_success":
         return prResult && !prResult.error ? (
-          <AlertDialog open={true} onOpenChange={() => setActiveDialog(null)}>
-            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-                  Pull Request Created!
-                </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
-                  PR #{prResult.pr_number} has been created successfully.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel
-                  onClick={() => setActiveDialog(null)}
-                  className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  Close
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => window.open(prResult.pr_url, "_blank")}
-                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  <ExternalLink className="w-4 h-4 mr-2" />
-                  View Pull Request
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <PRSuccessDialog
+            prResult={prResult}
+            onClose={() => setActiveDialog(null)}
+          />
         ) : null;
 
       case "pr_error":
         return prResult?.error ? (
-          <AlertDialog open={true} onOpenChange={() => setActiveDialog(null)}>
-            <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-                  Failed to Create PR
-                </AlertDialogTitle>
-                <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
-                  {prResult.error}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogAction
-                  onClick={() => setActiveDialog(null)}
-                  className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
-                >
-                  OK
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <PRErrorDialog
+            error={prResult.error}
+            onClose={() => setActiveDialog(null)}
+          />
         ) : null;
 
       default:
@@ -969,6 +739,19 @@ export default function Home() {
                     "✓ Pull Request created successfully",
                   ]
             }
+            active={true}
+            onDone={() => {}}
+          />
+        );
+
+      case "github_auth":
+        return (
+          <AILinearLoader
+            steps={[
+              "Connecting to GitHub...",
+              "Authenticating your account...",
+              "✓ Redirecting to GitHub",
+            ]}
             active={true}
             onDone={() => {}}
           />

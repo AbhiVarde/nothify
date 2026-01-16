@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata = {
   title:
-    "Nothify - Autonomous 404 Page Generator for Next.js | AI-Powered GitHub Integration",
+    "Nothify // Autonomous 404 Page Generator for Next.js | AI-Powered GitHub Integration",
   description:
     "Paste any Next.js GitHub repo, choose a template, and Nothify autonomously detects your setup, generates a custom 404 page, and creates a PR. Works with public, private, and forked repositories. No configuration needed.",
   keywords: [
@@ -46,7 +46,7 @@ export const metadata = {
     canonical: "/",
   },
   openGraph: {
-    title: "Nothify - Autonomous 404 Page Generator for Next.js",
+    title: "Nothify // Autonomous 404 Page Generator for Next.js",
     description:
       "Paste any GitHub repo, choose a template, and Nothify autonomously generates a custom 404 page matching your exact setup. Handles public repos, private repos, and automatic forking. Download code or create PR instantly.",
     url: "https://nothify.abhivarde.in",
@@ -64,7 +64,7 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Nothify - Autonomous 404 Page Generator for Next.js",
+    title: "Nothify // Autonomous 404 Page Generator for Next.js",
     description:
       "Paste any Next.js repo, choose a template, and Nothify detects your setup, generates a custom 404, and creates a PR. Works with public/private repos. State preserved through OAuth.",
     images: ["/og-image.png"],
