@@ -6,6 +6,7 @@ import { authService } from "@/lib/auth";
 import { RepoDetector } from "@/lib/repo-detector";
 import { templates } from "@/templates/404";
 import { CornerDownLeft, Github, Globe, LogOut, User } from "lucide-react";
+import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -100,6 +101,11 @@ export default function Home() {
         setUser(currentUser);
         await authService.handleOAuthCallback();
 
+        const isNewLogin = sessionStorage.getItem("nothify_pending_dialog");
+        if (isNewLogin) {
+          toast.success("Connected to GitHub successfully");
+        }
+
         const pendingPR = sessionStorage.getItem("nothify_pending_pr");
         if (pendingPR) {
           try {
@@ -142,16 +148,24 @@ export default function Home() {
     try {
       setIsRepoLoading(true);
       const token = await authService.getGitHubToken();
-      if (!token) return;
+      if (!token) {
+        toast.error("Failed to get GitHub token");
+        return;
+      }
 
       const res = await fetch("/api/github/repos", {
         headers: { Authorization: `Bearer ${token}` },
       });
 
+      if (!res.ok) {
+        throw new Error("Failed to fetch repositories");
+      }
+
       const data = await res.json();
       setRepos(data);
     } catch (error) {
       console.error("Repo fetch error:", error);
+      toast.error("Failed to load repositories");
     } finally {
       setIsRepoLoading(false);
     }
@@ -189,6 +203,11 @@ export default function Home() {
         setRepoData(null);
         setShowTemplateSelector(false);
         setActiveDialog(null);
+        if (response.status === 404) {
+          toast.error("Repository not found");
+        } else {
+          toast.error("Failed to validate repository");
+        }
         return;
       }
 
@@ -463,6 +482,7 @@ export default function Home() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    toast.success("Code downloaded successfully");
   };
 
   const handleCreatePR = async () => {
@@ -514,18 +534,19 @@ export default function Home() {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to create PR");
       }
-
       const data = await response.json();
       setPrResult(data);
       setLoaderType(null);
       setActiveDialog("pr_success");
       setIsProcessing(false);
+      toast.success("Pull Request created successfully!");
     } catch (error) {
       console.error("Error creating PR:", error);
       setPrResult({ error: error.message });
       setLoaderType(null);
       setActiveDialog("pr_error");
       setIsProcessing(false);
+      toast.error("Failed to create PR: " + error.message);
     }
   };
 
@@ -564,11 +585,13 @@ export default function Home() {
         );
       }
 
+      toast.loading("Connecting to GitHub...");
       await authService.loginWithGitHub();
     } catch (error) {
       console.error("GitHub auth error:", error);
       setIsAuthLoading(false);
       setLoaderType(null);
+      toast.error("Failed to connect to GitHub");
     }
   };
 
@@ -594,8 +617,10 @@ export default function Home() {
       sessionStorage.removeItem("nothify_needs_fork");
       sessionStorage.removeItem("nothify_auto_select_repo");
       sessionStorage.removeItem("nothify_pending_dialog");
+      toast.info("Logged out successfully");
     } catch (error) {
       console.error("Logout error:", error);
+      toast.error("Failed to logout");
     }
   };
 
