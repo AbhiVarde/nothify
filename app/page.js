@@ -85,6 +85,14 @@ export default function Home() {
     }
   }, [repos]);
 
+  useEffect(() => {
+    const pendingDialog = sessionStorage.getItem("nothify_pending_dialog");
+    if (pendingDialog && repos.length > 0) {
+      sessionStorage.removeItem("nothify_pending_dialog");
+      setActiveDialog("pr_confirm");
+    }
+  }, [repos]);
+
   const checkUser = async () => {
     try {
       const currentUser = await authService.getCurrentUser();
@@ -107,8 +115,17 @@ export default function Home() {
             setIsValid(true);
             setRepoStatus(state.repoStatus);
 
-            const repoFullName = state.url.replace("github.com/", "");
-            sessionStorage.setItem("nothify_auto_select_repo", repoFullName);
+            const fullUrl = state.url.startsWith("https://")
+              ? state.url
+              : `https://${state.url}`;
+            const match = fullUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
+
+            if (match) {
+              const [, owner, repo] = match;
+              const repoFullName = `${owner}/${repo}`;
+              sessionStorage.setItem("nothify_auto_select_repo", repoFullName);
+              sessionStorage.setItem("nothify_pending_dialog", "pr_confirm");
+            }
 
             setActiveDialog("pr_confirm");
           } catch (err) {
@@ -162,9 +179,9 @@ export default function Home() {
 
       const response = await fetch(
         `/api/github/tree?owner=${encodeURIComponent(
-          owner
+          owner,
         )}&repo=${encodeURIComponent(repo)}`,
-        { headers }
+        { headers },
       );
 
       if (!response.ok) {
@@ -193,7 +210,7 @@ export default function Home() {
       } else {
         setActiveDialog(null);
         setShowTemplateSelector(
-          data.status === "public" || (data.status === "private" && user)
+          data.status === "public" || (data.status === "private" && user),
         );
       }
     } catch (error) {
@@ -236,9 +253,9 @@ export default function Home() {
 
       const response = await fetch(
         `/api/github/tree?owner=${encodeURIComponent(
-          owner
+          owner,
         )}&repo=${encodeURIComponent(repo)}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: { Authorization: `Bearer ${token}` } },
       );
 
       if (!response.ok) throw new Error("Failed to fetch repository");
@@ -296,13 +313,13 @@ export default function Home() {
     }
 
     steps.push(
-      router === "app" ? "✓ App Router detected" : "✓ Pages Router detected"
+      router === "app" ? "✓ App Router detected" : "✓ Pages Router detected",
     );
     steps.push("Checking language configuration...");
 
     const lang = detector.detectLanguage();
     steps.push(
-      lang === "ts" ? "✓ TypeScript detected" : "✓ JavaScript detected"
+      lang === "ts" ? "✓ TypeScript detected" : "✓ JavaScript detected",
     );
     steps.push("Scanning CSS framework...");
 
@@ -543,7 +560,7 @@ export default function Home() {
         };
         sessionStorage.setItem(
           "nothify_pending_pr",
-          JSON.stringify(currentState)
+          JSON.stringify(currentState),
         );
       }
 
@@ -561,11 +578,22 @@ export default function Home() {
       setUser(null);
       setRepos([]);
       setSelectedRepo("");
+      setUrl("");
+      setIsValid(false);
+      setRepoStatus(null);
       setRepoData(null);
       setActiveDialog(null);
       setDetectionResult(null);
       setGeneratedCode(null);
       setPrResult(null);
+      setSelectedTemplate(null);
+      setSelectedTheme("light");
+      setShowTemplateSelector(false);
+      setIsProcessing(false);
+      setLoaderType(null);
+      sessionStorage.removeItem("nothify_needs_fork");
+      sessionStorage.removeItem("nothify_auto_select_repo");
+      sessionStorage.removeItem("nothify_pending_dialog");
     } catch (error) {
       console.error("Logout error:", error);
     }
@@ -601,16 +629,28 @@ export default function Home() {
     const needsForkFlag = sessionStorage.getItem("nothify_needs_fork");
     if (needsForkFlag) return true;
 
+    let userGitHubLogin = null;
+
+    if (repos.length > 0) {
+      const firstRepo = repos[0];
+      userGitHubLogin = firstRepo.full_name.split("/")[0];
+    }
+
+    if (!userGitHubLogin) {
+      userGitHubLogin = user.login || user.name;
+    }
+
     if (selectedRepo) {
       const [owner] = selectedRepo.split("/");
-      return owner.toLowerCase() !== user.login?.toLowerCase();
+      return owner.toLowerCase() !== userGitHubLogin?.toLowerCase();
     }
 
     if (url) {
-      const match = url.match(/github\.com\/([^/]+)/);
+      const fullUrl = url.startsWith("https://") ? url : `https://${url}`;
+      const match = fullUrl.match(/github\.com\/([^/]+)/);
       if (match) {
-        const originalOwner = match[1];
-        return originalOwner.toLowerCase() !== user.login?.toLowerCase();
+        const owner = match[1];
+        return owner.toLowerCase() !== userGitHubLogin?.toLowerCase();
       }
     }
 
