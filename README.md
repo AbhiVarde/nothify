@@ -89,16 +89,14 @@ Users can preview each template before selection and toggle between themes to ma
 
 Nothify includes an **interactive code preview** powered by Sandpack, allowing you to see and test your generated 404 page before creating a pull request or downloading code.
 
-### Preview Features
-
 | Feature | Description |
 |---------|-------------|
-| Live Editing | Modify code in real-time with instant visual feedback |
-| Split View | Side-by-side code editor and live preview |
+| Read-Only View | View generated code with syntax highlighting |
+| Split View | Side-by-side code viewer and live preview |
 | Full Tech Stack Support | Works with all detected frameworks (Tailwind, MUI, TypeScript, etc.) |
-| Responsive Testing | Test how your 404 page looks on different screen sizes |
-| Zero Setup | No local environment needed—everything runs in the browser |
-| Safe Testing | Preview changes without affecting your repository |
+| Responsive Testing | See how your 404 page looks on different screen sizes |
+| Zero Setup | No local environment needed everything runs in the browser |
+| Safe Inspection | Review code without affecting your repository |
 
 ### How to Use Preview
 
