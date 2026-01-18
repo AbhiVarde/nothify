@@ -22,7 +22,7 @@ Many Next.js apps still ship with the default 404 page. Nothify solves this by a
 |---------|-------------|
 | Autonomous Repository Analysis | Auto-detect Next.js App/Pages Router, TypeScript/JavaScript, CSS frameworks |
 | AI Code Generation | Groq-powered code generation matching exact project configuration |
-| Live Code Preview | Interactive Sandpack editor to preview and test generated code before PR creation |
+| Live Code Preview | Read-only code preview to inspect generated code before PR creation |
 | Template Library | 5 customizable templates with light and dark theme variants |
 | GitHub OAuth | Secure authentication via Appwrite for repository access |
 | Automatic PR Creation | Creates branch, commits changes, and opens pull request autonomously |
@@ -100,9 +100,9 @@ Nothify includes an **interactive code preview** powered by Sandpack, allowing y
 
 ### How to Use Preview
 
-1. After generating your 404 page, click **"Preview in New Tab"**
-2. Interactive editor opens with your generated code
-3. Edit and test changes in real-time
+1. After generating your 404 page, click **"Preview Code"**
+2. Preview window opens with your generated code
+3. Review code and see live preview side-by-side
 4. Close preview and proceed with PR creation or download
 
 **Preview URL:** `https://nothify.abhivarde.in/preview/generated`
