@@ -199,6 +199,8 @@ root.render(<NotFound />);`,
             autorun: true,
             autoReload: true,
             closableTabs: false,
+            readOnly: true,
+            showReadOnly: false,
           }}
         />
       </div>
