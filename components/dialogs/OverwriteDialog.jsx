@@ -15,7 +15,7 @@ export function OverwriteDialog({ detectionResult, onConfirm, onCancel }) {
       <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-            Existing 404 Page Detected
+            404 Page Already Exists
           </AlertDialogTitle>
           <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
             Found existing file:{" "}
@@ -24,7 +24,7 @@ export function OverwriteDialog({ detectionResult, onConfirm, onCancel }) {
             </code>
             <br />
             <br />
-            Do you want to replace it with the new template?
+            Replace it with the new template?
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -32,7 +32,7 @@ export function OverwriteDialog({ detectionResult, onConfirm, onCancel }) {
             onClick={onConfirm}
             className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
           >
-            Yes, Replace
+            Replace
           </AlertDialogAction>
           <AlertDialogCancel
             onClick={onCancel}

@@ -16,10 +16,10 @@ export function PRSuccessDialog({ prResult, onClose }) {
       <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-            Pull Request Created!
+            Pull Request Created
           </AlertDialogTitle>
           <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
-            PR #{prResult.pr_number} has been created successfully.
+            PR #{prResult.pr_number} is ready for review.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -28,7 +28,7 @@ export function PRSuccessDialog({ prResult, onClose }) {
             className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
           >
             <ExternalLink className="w-4 h-4 mr-2" />
-            View Pull Request
+            View PR
           </AlertDialogAction>
           <AlertDialogCancel
             onClick={onClose}
@@ -48,7 +48,7 @@ export function PRErrorDialog({ error, onClose }) {
       <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-            Failed to Create PR
+            PR Creation Failed
           </AlertDialogTitle>
           <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
             {error}
@@ -59,7 +59,7 @@ export function PRErrorDialog({ error, onClose }) {
             onClick={onClose}
             className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
           >
-            OK
+            Close
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -16,10 +16,10 @@ export function PrivateAuthDialog({ isAuthLoading, onCancel, onConnect }) {
       <AlertDialogContent className="border-neutral-200 dark:border-neutral-800">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-            Private Repository Access
+            Private Repository
           </AlertDialogTitle>
           <AlertDialogDescription className="text-neutral-600 dark:text-neutral-400">
-            This repository is private. Connect your GitHub account to continue.
+            Connect GitHub to access this private repository.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

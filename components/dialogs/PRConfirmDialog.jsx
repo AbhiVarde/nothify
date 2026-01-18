@@ -41,7 +41,7 @@ export function PRConfirmDialog({
       <AlertDialogContent className="border-neutral-200 dark:border-neutral-800 max-w-2xl">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-            404 Page Generated Successfully
+            404 Page Ready
           </AlertDialogTitle>
         </AlertDialogHeader>
         <div className="px-6 py-4">
@@ -53,7 +53,6 @@ export function PRConfirmDialog({
               </code>
             </p>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              Configuration:{" "}
               {generatedCode?.detection?.language === "ts"
                 ? "TypeScript"
                 : "JavaScript"}{" "}
@@ -69,8 +68,8 @@ export function PRConfirmDialog({
                   Fork Required
                 </p>
                 <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
-                  This repository is not owned by you. We'll fork it to your
-                  account and create a PR from your fork.
+                  This repository will be forked to your account to create the
+                  pull request.
                 </p>
               </div>
             )}
@@ -78,11 +77,11 @@ export function PRConfirmDialog({
             {!user && (
               <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
                 <p className="text-sm text-blue-900 dark:text-blue-100 font-medium">
-                  Quick tip
+                  Want to create a PR automatically?
                 </p>
                 <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
-                  Download the code to add it manually, or connect GitHub for
-                  automatic Pull Request creation.
+                  Connect GitHub to create a pull request, or download the code
+                  to add it manually.
                 </p>
               </div>
             )}
@@ -94,13 +93,9 @@ export function PRConfirmDialog({
                 className="w-full border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100"
               >
                 <Eye className="w-4 h-4 mr-2" />
-                Preview in New Tab
+                Preview
               </Button>
             </div>
-
-            <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-4">
-              Choose how to add this page:
-            </p>
           </div>
         </div>
         <AlertDialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
@@ -110,9 +105,7 @@ export function PRConfirmDialog({
               className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0"
             >
               <Github className="w-4 h-4" />
-              <span>
-                {needsFork ? "Fork & Create PR" : "Create Pull Request"}
-              </span>
+              <span>{needsFork ? "Fork & Create PR" : "Create PR"}</span>
             </AlertDialogAction>
           ) : (
             <AlertDialogAction
@@ -130,7 +123,7 @@ export function PRConfirmDialog({
             className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
           >
             <Download className="w-4 h-4 mr-2" />
-            Download Code
+            Download
           </Button>
           <AlertDialogCancel
             onClick={onCancel}
