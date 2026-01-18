@@ -702,6 +702,8 @@ export default function Home() {
             user={user}
             needsFork={needsForkRequired()}
             isAuthLoading={isAuthLoading}
+            selectedTemplate={selectedTemplate}
+            selectedTheme={selectedTheme}
             onCancel={() => {
               setActiveDialog(null);
               setGeneratedCode(null);
@@ -863,6 +865,7 @@ export default function Home() {
                 "App & Pages Router",
                 "TypeScript & JavaScript",
                 "Tailwind · MUI · CSS",
+                "Live Code Preview",
                 "Auto PR Creation",
                 "Fork Support",
                 "Public & Private Repos",
