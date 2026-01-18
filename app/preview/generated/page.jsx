@@ -39,7 +39,6 @@ export default function PreviewGeneratedPage() {
             onClick={() => window.close()}
             variant="outline"
             size="sm"
-            className="gap-2"
           >
             <X className="w-4 h-4" />
             Close
@@ -117,9 +116,9 @@ root.render(<NotFound />);`,
       code: `<!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>404 Page Preview</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 Preview</title>
   </head>
   <body>
     <div id="root"></div>
@@ -129,45 +128,60 @@ root.render(<NotFound />);`,
   };
 
   return (
-    <div className="h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col overflow-hidden">
+    <div className="h-screen flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950">
+      {/* Header */}
       <div className="border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shrink-0">
-        <div className="px-4 sm:px-6 py-3 sm:py-4 flex items-start sm:items-center justify-between gap-3 flex-col sm:flex-row">
-          <div className="space-y-1 min-w-0 flex-1">
-            <h1 className="text-base sm:text-lg font-semibold text-neutral-900 dark:text-neutral-100 truncate">
-              {templateName || "404 Page"}
-            </h1>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400">
-              <code className="bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono text-xs truncate max-w-50">
-                {targetFile}
-              </code>
-              <span className="hidden sm:inline">·</span>
-              <span>
-                {detection?.language === "ts" ? "TypeScript" : "JavaScript"}
-              </span>
-              <span className="hidden sm:inline">·</span>
-              <span className="capitalize">{detection?.cssFramework}</span>
-              <span className="hidden lg:inline">·</span>
-              <span className="hidden lg:inline">
-                {detection?.router === "app" ? "App Router" : "Pages Router"}
-              </span>
-              <span className="hidden lg:inline">·</span>
-              <span className="hidden lg:inline">
-                {theme === "dark" ? "Dark" : "Light"}
-              </span>
+        <div className="px-4 sm:px-6 py-3 sm:py-4">
+          {/* Mobile */}
+          <div className="flex md:hidden items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <h1 className="text-base font-semibold truncate">
+                {templateName || "404 Page"}
+              </h1>
+              <div className="flex flex-wrap items-center gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+                <code className="bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono truncate max-w-36">
+                  {targetFile}
+                </code>
+                <span>·</span>
+                <span>
+                  {detection?.language === "ts" ? "TypeScript" : "JavaScript"}
+                </span>
+              </div>
             </div>
+            <Button onClick={() => window.close()} size="icon" variant="ghost">
+              <X className="w-5 h-5" />
+            </Button>
           </div>
-          <Button
-            onClick={() => window.close()}
-            variant="outline"
-            size="sm"
-            className="gap-2 shrink-0"
-          >
-            <X className="w-4 h-4" />
-            <span className="hidden sm:inline">Close</span>
-          </Button>
+
+          {/* Desktop */}
+          <div className="hidden md:flex items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <h1 className="text-lg font-semibold truncate">
+                {templateName || "404 Page"}
+              </h1>
+              <div className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+                <code className="bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono">
+                  {targetFile}
+                </code>
+                <span>·</span>
+                <span>
+                  {detection?.language === "ts" ? "TypeScript" : "JavaScript"}
+                </span>
+                <span>·</span>
+                <span className="capitalize">{detection?.cssFramework}</span>
+                <span>·</span>
+                <span className="capitalize">{theme}</span>
+              </div>
+            </div>
+            <Button onClick={() => window.close()} variant="outline" size="sm">
+              <X className="w-4 h-4" />
+              Close
+            </Button>
+          </div>
         </div>
       </div>
 
+      {/* Sandpack */}
       <div className="flex-1 min-h-0 overflow-hidden">
         <style jsx global>{`
           .sp-wrapper,
@@ -175,21 +189,36 @@ root.render(<NotFound />);`,
           .sp-stack {
             height: 100% !important;
           }
+
           .sp-code-editor,
-          .sp-preview-container {
-            height: 100% !important;
-          }
+          .sp-preview-container,
           .sp-preview-iframe {
             height: 100% !important;
           }
+
+          @media (max-width: 767px) {
+            .sp-layout {
+              flex-direction: column !important;
+            }
+
+            .sp-code-editor {
+              height: 40vh !important;
+              max-height: 40vh !important;
+              overflow: auto !important;
+            }
+
+            .sp-preview-container {
+              flex: 1 !important;
+              min-height: 0 !important;
+            }
+          }
         `}</style>
+
         <Sandpack
           template="react"
           theme="auto"
           files={files}
-          customSetup={{
-            dependencies,
-          }}
+          customSetup={{ dependencies }}
           options={{
             showNavigator: false,
             showTabs: false,

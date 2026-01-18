@@ -92,7 +92,7 @@ export function PRConfirmDialog({
                 variant="outline"
                 className="w-full border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100"
               >
-                <Eye className="w-4 h-4 mr-2" />
+                <Eye className="w-4 h-4" />
                 Preview
               </Button>
             </div>
@@ -102,7 +102,7 @@ export function PRConfirmDialog({
           {user ? (
             <AlertDialogAction
               onClick={onCreatePR}
-              className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0"
+              className="inline-flex items-center gap-0.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0"
             >
               <Github className="w-4 h-4" />
               <span>{needsFork ? "Fork & Create PR" : "Create PR"}</span>
@@ -111,7 +111,7 @@ export function PRConfirmDialog({
             <AlertDialogAction
               onClick={onConnectGitHub}
               disabled={isAuthLoading}
-              className="inline-flex items-center gap-1.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0"
+              className="inline-flex items-center gap-0.5 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-200 focus-visible:ring-0 focus-visible:ring-offset-0"
             >
               <Github className="w-4 h-4" />
               <span>{isAuthLoading ? "Connecting..." : "Connect GitHub"}</span>
@@ -122,7 +122,7 @@ export function PRConfirmDialog({
             variant="outline"
             className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
           >
-            <Download className="w-4 h-4 mr-2" />
+            <Download className="w-4 h-4" />
             Download
           </Button>
           <AlertDialogCancel
