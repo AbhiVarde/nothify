@@ -23,12 +23,6 @@ export function PRSuccessDialog({ prResult, onClose }) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel
-            onClick={onClose}
-            className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
-          >
-            Close
-          </AlertDialogCancel>
           <AlertDialogAction
             onClick={() => window.open(prResult.pr_url, "_blank")}
             className="bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -36,6 +30,12 @@ export function PRSuccessDialog({ prResult, onClose }) {
             <ExternalLink className="w-4 h-4 mr-2" />
             View Pull Request
           </AlertDialogAction>
+          <AlertDialogCancel
+            onClick={onClose}
+            className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
+          >
+            Close
+          </AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

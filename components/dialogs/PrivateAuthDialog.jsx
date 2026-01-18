@@ -23,12 +23,6 @@ export function PrivateAuthDialog({ isAuthLoading, onCancel, onConnect }) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel
-            onClick={onCancel}
-            className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
-          >
-            Cancel
-          </AlertDialogCancel>
           <AlertDialogAction
             onClick={onConnect}
             disabled={isAuthLoading}
@@ -37,6 +31,12 @@ export function PrivateAuthDialog({ isAuthLoading, onCancel, onConnect }) {
             <Github className="h-4 w-4" />
             <span>{isAuthLoading ? "Connecting..." : "Connect GitHub"}</span>
           </AlertDialogAction>
+          <AlertDialogCancel
+            onClick={onCancel}
+            className="border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:ring-0 focus-visible:ring-offset-0"
+          >
+            Cancel
+          </AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
