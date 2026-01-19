@@ -118,7 +118,6 @@ root.render(<NotFound />);`,
     },
   };
 
-  // Sandpack options with externalResources for Tailwind CDN
   const sandpackOptions = {
     showNavigator: false,
     showTabs: false,
@@ -132,17 +131,14 @@ root.render(<NotFound />);`,
     showReadOnly: false,
   };
 
-  // Add Tailwind CDN as external resource if using Tailwind
   if (detection?.cssFramework === "tailwind") {
     sandpackOptions.externalResources = ["https://cdn.tailwindcss.com"];
   }
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950">
-      {/* Header */}
       <div className="border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shrink-0">
         <div className="px-4 sm:px-6 py-3 sm:py-4">
-          {/* Mobile */}
           <div className="flex md:hidden items-center justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-1">
               <h1 className="text-base font-semibold truncate">
@@ -162,8 +158,6 @@ root.render(<NotFound />);`,
               <X className="w-5 h-5" />
             </Button>
           </div>
-
-          {/* Desktop */}
           <div className="hidden md:flex items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <h1 className="text-lg font-semibold truncate">
@@ -190,8 +184,6 @@ root.render(<NotFound />);`,
           </div>
         </div>
       </div>
-
-      {/* Sandpack */}
       <div className="flex-1 min-h-0 overflow-hidden">
         <style jsx global>{`
           .sp-wrapper,
