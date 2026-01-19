@@ -35,11 +35,7 @@ export default function PreviewGeneratedPage() {
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             No preview data found
           </p>
-          <Button
-            onClick={() => window.close()}
-            variant="outline"
-            size="sm"
-          >
+          <Button onClick={() => window.close()} variant="outline" size="sm">
             <X className="w-4 h-4" />
             Close
           </Button>
@@ -57,19 +53,14 @@ export default function PreviewGeneratedPage() {
       "export default function NotFound(",
     );
 
-  const previewCode = `import React from 'react';
-
-${cleanedCode}
-`;
+  const previewCode = cleanedCode;
 
   const dependencies = {
     react: "latest",
     "react-dom": "latest",
   };
 
-  if (detection?.cssFramework === "tailwind") {
-    dependencies.tailwindcss = "latest";
-  } else if (detection?.cssFramework === "mui") {
+  if (detection?.cssFramework === "mui") {
     dependencies["@mui/material"] = "latest";
     dependencies["@emotion/react"] = "latest";
     dependencies["@emotion/styled"] = "latest";
@@ -96,9 +87,9 @@ root.render(<NotFound />);`,
     "/styles.css": {
       code:
         detection?.cssFramework === "tailwind"
-          ? `@tailwind base;
-@tailwind components;
-@tailwind utilities;`
+          ? `body {
+  margin: 0;
+}`
           : `body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
@@ -126,6 +117,25 @@ root.render(<NotFound />);`,
 </html>`,
     },
   };
+
+  // Sandpack options with externalResources for Tailwind CDN
+  const sandpackOptions = {
+    showNavigator: false,
+    showTabs: false,
+    showLineNumbers: true,
+    editorHeight: "100%",
+    editorWidthPercentage: 45,
+    autorun: true,
+    autoReload: true,
+    closableTabs: false,
+    readOnly: true,
+    showReadOnly: false,
+  };
+
+  // Add Tailwind CDN as external resource if using Tailwind
+  if (detection?.cssFramework === "tailwind") {
+    sandpackOptions.externalResources = ["https://cdn.tailwindcss.com"];
+  }
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950">
@@ -219,18 +229,7 @@ root.render(<NotFound />);`,
           theme="auto"
           files={files}
           customSetup={{ dependencies }}
-          options={{
-            showNavigator: false,
-            showTabs: false,
-            showLineNumbers: true,
-            editorHeight: "100%",
-            editorWidthPercentage: 45,
-            autorun: true,
-            autoReload: true,
-            closableTabs: false,
-            readOnly: true,
-            showReadOnly: false,
-          }}
+          options={sandpackOptions}
         />
       </div>
     </div>
