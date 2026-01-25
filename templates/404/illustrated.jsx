@@ -11,30 +11,54 @@ export default function Illustrated404({ theme = "light" }) {
         }}
       />
       <div
-        className={`absolute inset-0 ${isDark ? "bg-black/50" : "bg-white/10"}`}
+        className={`absolute inset-0 ${isDark ? "bg-black/55" : "bg-white/50"}`}
       />
 
       <div className="max-w-lg w-full text-center space-y-8 relative z-10">
         <div className="space-y-4">
           <div
-            className={`text-9xl font-light ${
+            className={`text-9xl font-light drop-shadow-lg ${
               isDark ? "text-white" : "text-black"
             }`}
+            style={{
+              textShadow: isDark
+                ? "0 2px 10px rgba(0,0,0,0.5)"
+                : "0 2px 10px rgba(255,255,255,0.8)",
+            }}
           >
             404
           </div>
           <div className="space-y-2">
             <h1
-              className={`text-3xl font-medium ${
+              className={`text-3xl font-medium drop-shadow ${
                 isDark ? "text-white" : "text-black"
               }`}
+              style={{
+                textShadow: isDark
+                  ? "0 2px 8px rgba(0,0,0,0.5)"
+                  : "0 2px 8px rgba(255,255,255,0.8)",
+              }}
             >
               Lost in space?
             </h1>
-            <p className={isDark ? "text-white" : "text-black"}>
+            <p
+              className={`drop-shadow ${isDark ? "text-white" : "text-black"}`}
+              style={{
+                textShadow: isDark
+                  ? "0 1px 4px rgba(0,0,0,0.5)"
+                  : "0 1px 4px rgba(255,255,255,0.8)",
+              }}
+            >
               The page you're looking for seems to have drifted away.
             </p>
-            <p className={`text-sm ${isDark ? "text-white" : "text-black"}`}>
+            <p
+              className={`text-sm drop-shadow ${isDark ? "text-white" : "text-black"}`}
+              style={{
+                textShadow: isDark
+                  ? "0 1px 4px rgba(0,0,0,0.5)"
+                  : "0 1px 4px rgba(255,255,255,0.8)",
+              }}
+            >
               Don't worry, you can always navigate back home.
             </p>
           </div>
@@ -43,8 +67,8 @@ export default function Illustrated404({ theme = "light" }) {
           href="/"
           className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm rounded-md transition-colors ${
             isDark
-              ? "text-white hover:text-white/80 border border-white/30 hover:border-white/50"
-              : "text-black hover:text-black/80 border border-black/30 hover:border-black/50"
+              ? "text-white hover:text-white/80 border border-white/30 hover:border-white/50 bg-black/30 backdrop-blur-sm"
+              : "text-black hover:text-black/80 border border-black/30 hover:border-black/50 bg-white/40 backdrop-blur-sm"
           }`}
         >
           <svg
