@@ -104,7 +104,22 @@ export default function RootLayout({ children }) {
           disableTransitionOnChange
         >
           {children}
-          <Toaster position="bottom-right" richColors theme="system" />
+          <Toaster
+            position="bottom-right"
+            theme="system"
+            toastOptions={{
+              classNames: {
+                toast:
+                  "bg-background text-foreground border border-border shadow-lg rounded-xl",
+                title: "text-sm font-medium",
+                description: "text-xs text-muted-foreground",
+                actionButton:
+                  "bg-primary text-primary-foreground hover:bg-primary/90",
+                cancelButton:
+                  "bg-secondary text-secondary-foreground hover:bg-secondary/90",
+              },
+            }}
+          />
           <Analytics />
         </ThemeProvider>
       </body>
