@@ -5,7 +5,16 @@ import Image from "next/image";
 import { authService } from "@/lib/auth";
 import { RepoDetector } from "@/lib/repo-detector";
 import { templates } from "@/templates/404";
-import { CornerDownLeft, Github, Globe, LogOut, User } from "lucide-react";
+import {
+  ChevronRight,
+  Coffee,
+  CornerDownLeft,
+  Github,
+  Globe,
+  Heart,
+  LogOut,
+  User,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
@@ -1092,7 +1101,29 @@ export default function Home() {
         </div>
       </footer>
 
-      <div className="fixed top-4 right-4 z-50">
+      <div className="fixed top-4 right-4 z-50 flex items-center gap-3 text-sm text-muted-foreground">
+        <a
+          href="https://github.com/sponsors/AbhiVarde"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex items-center gap-1 transition-colors hover:text-foreground"
+        >
+          <Heart className="h-4 w-4" />
+          <span className="hidden sm:inline">Sponsor</span>
+          <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
+        </a>
+
+        <a
+          href="https://buymeacoffee.com/abhivarde9h"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex items-center gap-1 transition-colors hover:text-foreground"
+        >
+          <Coffee className="h-4 w-4" />
+          <span className="hidden sm:inline">Coffee</span>
+          <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
+        </a>
+
         <ThemeToggle />
       </div>
     </div>
