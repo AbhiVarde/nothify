@@ -9,7 +9,7 @@ export async function GET(request) {
   if (!owner || !repo) {
     return NextResponse.json(
       { error: "Owner and repo are required" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -23,7 +23,7 @@ export async function GET(request) {
             ? `Bearer ${token}`
             : `Bearer ${process.env.GITHUB_TOKEN}`,
         },
-      }
+      },
     );
 
     if (!repoResponse.ok) {
@@ -32,7 +32,7 @@ export async function GET(request) {
       }
       return NextResponse.json(
         { error: "Repository access denied" },
-        { status: repoResponse.status }
+        { status: repoResponse.status },
       );
     }
 
@@ -49,57 +49,82 @@ export async function GET(request) {
             ? `Bearer ${token}`
             : `Bearer ${process.env.GITHUB_TOKEN}`,
         },
-      }
+      },
     );
 
     if (!treeResponse.ok) {
       return NextResponse.json(
         { error: "Failed to fetch repository tree" },
-        { status: treeResponse.status }
+        { status: treeResponse.status },
       );
     }
 
     const treeData = await treeResponse.json();
 
+    const authHeaders = {
+      Accept: "application/vnd.github+json",
+      Authorization: token
+        ? `Bearer ${token}`
+        : `Bearer ${process.env.GITHUB_TOKEN}`,
+    };
+
     let packageJson = null;
     const packageJsonFile = treeData.tree.find(
-      (file) => file.path === "package.json"
+      (file) => file.path === "package.json",
     );
 
     if (packageJsonFile) {
       const packageResponse = await fetch(
         `https://api.github.com/repos/${owner}/${repo}/contents/package.json`,
-        {
-          headers: {
-            Accept: "application/vnd.github+json",
-            Authorization: token
-              ? `Bearer ${token}`
-              : `Bearer ${process.env.GITHUB_TOKEN}`,
-          },
-        }
+        { headers: authHeaders },
       );
-
       if (packageResponse.ok) {
         const packageData = await packageResponse.json();
         const content = Buffer.from(packageData.content, "base64").toString(
-          "utf-8"
+          "utf-8",
         );
         packageJson = JSON.parse(content);
       }
     }
+
+    const subPackageJsons = {};
+    const subPackageFiles = treeData.tree.filter(
+      (file) =>
+        file.path.endsWith("/package.json") && file.path.split("/").length >= 3,
+    );
+
+    await Promise.all(
+      subPackageFiles.map(async (pkgFile) => {
+        try {
+          const pkgResponse = await fetch(
+            `https://api.github.com/repos/${owner}/${repo}/contents/${pkgFile.path}`,
+            { headers: authHeaders },
+          );
+          if (pkgResponse.ok) {
+            const pkgData = await pkgResponse.json();
+            const content = Buffer.from(pkgData.content, "base64").toString(
+              "utf-8",
+            );
+            const appPath = pkgFile.path.replace("/package.json", "");
+            subPackageJsons[appPath] = JSON.parse(content);
+          }
+        } catch {}
+      }),
+    );
 
     return NextResponse.json({
       status: isPrivate ? "private" : "public",
       tree: treeData.tree,
       truncated: treeData.truncated,
       packageJson,
+      subPackageJsons,
       defaultBranch,
     });
   } catch (error) {
     console.error("Error fetching tree:", error);
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

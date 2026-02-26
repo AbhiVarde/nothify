@@ -58,19 +58,22 @@ export default function Home() {
   const [selectedRepo, setSelectedRepo] = useState("");
   const [isRepoLoading, setIsRepoLoading] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
-  const [selectedTheme, setSelectedTheme] = useState("light");
+  const [selectedTheme, setSelectedTheme] = useState("dark");
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
 
   const [repoData, setRepoData] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [generatedCode, setGeneratedCode] = useState(null);
   const [prResult, setPrResult] = useState(null);
+  const [monorepoApps, setMonorepoApps] = useState(null);
+  const [selectedMonorepoApp, setSelectedMonorepoApp] = useState(null);
+  const selectedMonorepoAppRef = useRef(null);
 
   const [activeDialog, setActiveDialog] = useState(null);
   const [detectionResult, setDetectionResult] = useState(null);
   const [loaderType, setLoaderType] = useState(null);
 
-  const githubRepoRegex = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/;
+  const githubRepoRegex = /^https?:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/;
 
   useEffect(() => {
     checkUser();
@@ -225,6 +228,16 @@ export default function Home() {
       setRepoData(data);
 
       const detector = new RepoDetector(data.tree, data.packageJson);
+
+      const monoapps = detector.detectMonorepoApps();
+      if (monoapps) {
+        setMonorepoApps(monoapps);
+        setSelectedMonorepoApp(null);
+        setShowTemplateSelector(false);
+        setActiveDialog(null);
+        return;
+      }
+
       if (!detector.isNextJs()) {
         setRepoStatus("not_nextjs");
         setShowTemplateSelector(false);
@@ -253,6 +266,7 @@ export default function Home() {
   const handleInputChange = async (e) => {
     let val = e.target.value;
     if (val.startsWith("https://")) val = val.substring(8);
+    else if (val.startsWith("http://")) val = val.substring(7);
 
     setUrl(val);
     setSelectedTemplate(null);
@@ -261,6 +275,8 @@ export default function Home() {
     setGeneratedCode(null);
     setPrResult(null);
     setDetectionResult(null);
+    setMonorepoApps(null);
+    setSelectedMonorepoApp(null);
 
     await validateAndCheckRepo(val);
   };
@@ -274,6 +290,8 @@ export default function Home() {
     setGeneratedCode(null);
     setPrResult(null);
     setDetectionResult(null);
+    setMonorepoApps(null);
+    setSelectedMonorepoApp(null);
 
     try {
       const [owner, repo] = repoFullName.split("/");
@@ -293,6 +311,16 @@ export default function Home() {
       setRepoData(data);
 
       const detector = new RepoDetector(data.tree, data.packageJson);
+
+      const monoapps = detector.detectMonorepoApps();
+      if (monoapps) {
+        setMonorepoApps(monoapps);
+        setSelectedMonorepoApp(null);
+        setShowTemplateSelector(false);
+        setActiveDialog(null);
+        return;
+      }
+
       if (!detector.isNextJs()) {
         setRepoStatus("not_nextjs");
         setShowTemplateSelector(false);
@@ -433,7 +461,13 @@ export default function Home() {
   const handleInitialDetectionComplete = () => {
     if (!repoData) return;
 
-    const detector = new RepoDetector(repoData.tree, repoData.packageJson);
+    const activeApp = selectedMonorepoAppRef.current || selectedMonorepoApp;
+    const subPkg =
+      activeApp && repoData.subPackageJsons?.[activeApp]
+        ? repoData.subPackageJsons[activeApp]
+        : repoData.packageJson;
+
+    const detector = new RepoDetector(repoData.tree, subPkg, activeApp);
     const result = detector.detect();
 
     setDetectionResult(result);
@@ -769,7 +803,13 @@ export default function Home() {
   const renderLoader = () => {
     if (!repoData) return null;
 
-    const detector = new RepoDetector(repoData.tree, repoData.packageJson);
+    const activeApp = selectedMonorepoAppRef.current || selectedMonorepoApp;
+    const loaderPkg =
+      activeApp && repoData.subPackageJsons?.[activeApp]
+        ? repoData.subPackageJsons[activeApp]
+        : repoData.packageJson;
+
+    const detector = new RepoDetector(repoData.tree, loaderPkg, activeApp);
 
     switch (loaderType) {
       case "initial_detection":
@@ -871,6 +911,7 @@ export default function Home() {
             <div className="flex flex-wrap justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 mx-auto">
               {[
                 "Auto-Detects Setup",
+                "Monorepo Support",
                 "App & Pages Router",
                 "TypeScript & JavaScript",
                 "Tailwind · MUI · CSS",
@@ -954,6 +995,33 @@ export default function Home() {
                   ))}
                 </SelectContent>
               </Select>
+              {monorepoApps && !selectedMonorepoApp && !isProcessing && (
+                <div className="space-y-2">
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
+                    Monorepo detected. Select the Next.js app:
+                  </p>
+                  <Select
+                    onValueChange={(val) => {
+                      selectedMonorepoAppRef.current = val;
+                      setSelectedMonorepoApp(val);
+                      setMonorepoApps(null);
+                      setShowTemplateSelector(true);
+                    }}
+                  >
+                    <SelectTrigger className="h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
+                      <SelectValue placeholder="Select an app" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {monorepoApps.map((app) => (
+                        <SelectItem key={app} value={app}>
+                          {app}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
               {showTemplateSelector &&
                 selectedRepo &&
                 !isProcessing &&
@@ -1002,6 +1070,33 @@ export default function Home() {
               >
                 <CornerDownLeft className="w-4 h-4" />
               </Button>
+            </div>
+          )}
+
+          {monorepoApps && !selectedMonorepoApp && !user && !isProcessing && (
+            <div className="space-y-2">
+              <p className="text-sm text-neutral-600 dark:text-neutral-400">
+                Monorepo detected. Select the Next.js app:
+              </p>
+              <Select
+                onValueChange={(val) => {
+                  selectedMonorepoAppRef.current = val;
+                  setSelectedMonorepoApp(val);
+                  setMonorepoApps(null);
+                  setShowTemplateSelector(true);
+                }}
+              >
+                <SelectTrigger className="h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
+                  <SelectValue placeholder="Select an app" />
+                </SelectTrigger>
+                <SelectContent>
+                  {monorepoApps.map((app) => (
+                    <SelectItem key={app} value={app}>
+                      {app}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 
@@ -1101,7 +1196,7 @@ export default function Home() {
         </div>
       </footer>
 
-      <div className="fixed top-4 right-4 z-50 flex items-center gap-3 text-sm text-muted-foreground">
+      <div className="fixed top-4 right-4 z-50 flex items-center gap-2 text-sm text-muted-foreground rounded-full bg-neutral-100/80 dark:bg-white/5 backdrop-blur-sm px-2.5 py-1">
         <a
           href="https://github.com/sponsors/AbhiVarde"
           target="_blank"
@@ -1112,7 +1207,6 @@ export default function Home() {
           <span className="hidden sm:inline">Sponsor</span>
           <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
         </a>
-
         <a
           href="https://buymeacoffee.com/abhivarde9h"
           target="_blank"
@@ -1123,7 +1217,6 @@ export default function Home() {
           <span className="hidden sm:inline">Coffee</span>
           <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
         </a>
-
         <ThemeToggle />
       </div>
     </div>

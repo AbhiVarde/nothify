@@ -44,7 +44,7 @@ export default function TemplateSelector({
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredTemplates = templates.filter((template) =>
-    template.name.toLowerCase().includes(searchQuery.toLowerCase())
+    template.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function TemplateSelector({
     e.stopPropagation();
     window.open(
       `/preview/404/${templateId}?theme=${theme || "light"}`,
-      "_blank"
+      "_blank",
     );
   };
 
@@ -76,7 +76,7 @@ export default function TemplateSelector({
   };
 
   return (
-    <div className="w-full overflow-hidden">
+    <div className="w-full overflow-hidden pb-2">
       <Command className="bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md shadow-none">
         <CommandInput
           showBorder={false}
@@ -146,8 +146,8 @@ export default function TemplateSelector({
                   }
                   className={cn(
                     "group flex cursor-pointer items-center gap-3 rounded-md px-3 py-2",
-                    "hover:bg-neutral-100",
-                    isActive && "bg-neutral-200"
+                    "hover:bg-neutral-100 dark:hover:bg-neutral-800",
+                    isActive && "bg-neutral-200 dark:bg-neutral-700",
                   )}
                 >
                   <Icon className="w-4 h-4 text-neutral-700 dark:text-neutral-300" />
@@ -172,7 +172,6 @@ export default function TemplateSelector({
           </CommandGroup>
         </CommandList>
       </Command>
-
       {onClose && (
         <div className="pt-2 text-center">
           <p className="text-xs text-neutral-400 dark:text-neutral-500">
