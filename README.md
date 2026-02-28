@@ -24,7 +24,7 @@ Many Next.js apps still ship with the default 404 page. Nothify solves this by a
 | Monorepo Support               | Detects monorepos (Turborepo, Nx, pnpm workspaces) and lets you pick which Next.js app to target |
 | AI Code Generation             | Groq-powered code generation matching exact project configuration                                |
 | Live Code Preview              | Read-only code preview to inspect generated code before PR creation                              |
-| Template Library               | 5 customizable templates with light and dark theme variants                                      |
+| Template Library               | 6 customizable templates with light and dark theme variants                                      |
 | GitHub OAuth                   | Secure authentication via Appwrite for repository access                                         |
 | Automatic PR Creation          | Creates branch, commits changes, and opens pull request autonomously                             |
 | Automatic Forking              | Automatically forks repositories you don't own before creating PRs                               |
@@ -90,15 +90,16 @@ Nothify automatically detects monorepo structures by scanning for `next.config.*
 
 ## Templates
 
-Nothify provides **5 professionally designed templates**, each available in both **light** and **dark** themes:
+Nothify provides **6 professionally designed templates**, each available in both **light** and **dark** themes:
 
-| Template    | Description                                     | Preview                                                         |
-| ----------- | ----------------------------------------------- | --------------------------------------------------------------- |
-| Minimal     | Clean and simple design with essential elements | [Preview](https://nothify.abhivarde.in/preview/404/minimal)     |
-| Centered    | Classic centered layout with focused content    | [Preview](https://nothify.abhivarde.in/preview/404/centered)    |
-| Illustrated | Large typography with visual emphasis           | [Preview](https://nothify.abhivarde.in/preview/404/illustrated) |
-| Simple      | Ultra minimal design with maximum clarity       | [Preview](https://nothify.abhivarde.in/preview/404/simple)      |
-| Elegant     | Sophisticated layout with refined aesthetics    | [Preview](https://nothify.abhivarde.in/preview/404/elegant)     |
+| Template    | Description                                          | Preview                                                         |
+| ----------- | ---------------------------------------------------- | --------------------------------------------------------------- |
+| Retro       | Terminal-style design with blinking cursor animation | [Preview](https://nothify.abhivarde.in/preview/404/retro)       |
+| Illustrated | Background image with overlay and glassmorphism      | [Preview](https://nothify.abhivarde.in/preview/404/illustrated) |
+| Elegant     | Sophisticated layout with refined aesthetics         | [Preview](https://nothify.abhivarde.in/preview/404/elegant)     |
+| Centered    | Classic centered layout with focused content         | [Preview](https://nothify.abhivarde.in/preview/404/centered)    |
+| Minimal     | Clean and simple design with essential elements      | [Preview](https://nothify.abhivarde.in/preview/404/minimal)     |
+| Simple      | Ultra minimal design with maximum clarity            | [Preview](https://nothify.abhivarde.in/preview/404/simple)      |
 
 ## How It Works
 
