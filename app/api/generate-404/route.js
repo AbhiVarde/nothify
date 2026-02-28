@@ -6,70 +6,85 @@ const groq = createGroq({
   apiKey: process.env.GROQ_API_KEY,
 });
 
+const CSS_FRAMEWORK_INSTRUCTIONS = {
+  tailwind:
+    "Use Tailwind CSS utility classes exactly as shown in the template.",
+  "styled-components":
+    "Convert to styled-components with proper imports and styled component definitions.",
+  emotion:
+    "Convert to @emotion/styled with proper imports. DO NOT use Material-UI components.",
+  mui: `Convert to Material-UI (@mui/material). Import Box, Typography, Button, Container from '@mui/material'. Use the sx prop for all styling. NEVER use Tailwind color tokens like 'neutral.950' or 'green.400' — MUI ignores them. Always use real hex color values.
+Dark theme hex values: background #0a0a0a, terminal body #030712, titlebar/footer #111111, border #262626, green text #4ade80, muted text #525252, blue text #60a5fa, red text #f87171.
+Light theme hex values: background #f5f5f5, terminal body #ffffff, titlebar/footer #e5e5e5, border #d4d4d4, green text #15803d, muted text #a3a3a3, blue text #3b82f6, red text #ef4444.
+Set fontFamily: 'monospace' on the root container for terminal-style templates.`,
+  bootstrap:
+    "Convert to Bootstrap classes, replacing Tailwind classes with Bootstrap equivalents.",
+  "css-modules":
+    "Convert to CSS Modules. Create a separate .module.css file and import it.",
+  "styled-jsx":
+    "Use Next.js styled-jsx with inline <style jsx> tags for all styles.",
+  css: "Convert all styles to plain inline styles using the style prop.",
+};
+
 export async function POST(request) {
   try {
     const { template, theme, detection, templateCode } = await request.json();
 
-    const cssFrameworkInstructions = {
-      tailwind: "Use Tailwind CSS utility classes exactly as shown in template",
-      "styled-components":
-        "Convert to styled-components with proper imports and styled component definitions",
-      emotion:
-        "Convert to @emotion/styled with proper imports and styled component definitions. DO NOT use Material-UI components.",
-      mui: "Convert to Material-UI (@mui/material) components. Import components like Box, Typography, Button, Container from '@mui/material'. Use MUI's sx prop for styling. Replace all div/span with appropriate MUI components.",
-      bootstrap:
-        "Convert to Bootstrap classes, replacing Tailwind classes with Bootstrap equivalents",
-      "css-modules":
-        "Convert to CSS modules with separate .module.css file imports",
-      "styled-jsx": "Use Next.js styled-jsx with <style jsx> tags",
-      css: "Convert to inline styles or create separate CSS with proper className references",
-    };
+    const frameworkInstruction =
+      CSS_FRAMEWORK_INSTRUCTIONS[detection.cssFramework] ||
+      "Use appropriate styling for the project.";
 
-    const prompt = `You are an expert Next.js developer. Generate a 404 error page component that matches the user's exact project configuration.
+    const routerInstruction =
+      detection.router === "app"
+        ? "App Router — export default function NotFound(). No metadata export needed."
+        : "Pages Router — export default function Custom404(). Standard Next.js page structure.";
+
+    const languageInstruction =
+      detection.language === "ts"
+        ? "TypeScript — use proper types. Use React.FC or explicit return type annotations."
+        : "JavaScript — no type annotations.";
+
+    const prompt = `You are an expert Next.js developer. Convert the template below into a production-ready 404 page that matches the project configuration exactly.
 
 PROJECT CONFIGURATION:
-- Framework: Next.js ${
-      detection.router === "app" ? "App Router" : "Pages Router"
-    }
-- Language: ${detection.language === "ts" ? "TypeScript" : "JavaScript"}
-- File Extension: ${detection.extension}
-- CSS Framework: ${detection.cssFramework}
-- Target File: ${detection.targetFile}
+- Router: ${routerInstruction}
+- Language: ${languageInstruction}
+- CSS Framework: ${frameworkInstruction}
+- Target file: ${detection.targetFile}
 
-TEMPLATE REFERENCE (${template} - ${theme} theme):
+ACTIVE THEME: "${theme}"
+- Hardcode all styles for the "${theme}" theme only.
+- Do NOT accept a theme prop. The component takes NO props.
+- Do NOT add theme toggling or conditional theme logic.
+${
+  theme === "dark"
+    ? "- Use dark backgrounds and light text as shown in the template's dark variant."
+    : "- Use light backgrounds and dark text as shown in the template's light variant."
+}
+
+TEMPLATE TO CONVERT (${template}):
 \`\`\`
 ${templateCode}
 \`\`\`
 
-REQUIREMENTS:
-1. Convert the template code to match the EXACT configuration above
-2. ${
-      cssFrameworkInstructions[detection.cssFramework] ||
-      "Use appropriate styling"
-    }
-3. Use ${
-      detection.language === "ts"
-        ? "TypeScript with proper types (use React.FC or explicit return types)"
-        : "JavaScript"
-    }
-4. Maintain the EXACT SAME DESIGN, LAYOUT, and VISUAL APPEARANCE as the template
-5. Keep the SAME COLOR SCHEME for the ${theme} theme
-6. For App Router: export default function NotFound() - no metadata export needed
-7. For Pages Router: export default function Custom404() - proper Next.js page structure
-8. Include ALL necessary imports at the top
-9. Make it production-ready, clean code with no comments
-10. Return ONLY the code, no explanations
-
-CRITICAL: The generated component must look IDENTICAL to the template, just adapted to the user's stack.`;
+RULES:
+1. Match the EXACT layout, design, spacing, padding, font sizes, and visual appearance of the template — pixel perfect.
+2. Adapt ONLY the styling syntax to match the CSS framework. Nothing else changes.
+3. Keep ALL text content, structure, spacing, gaps, and interactive elements exactly as in the template.
+4. Do NOT add, remove, or change any spacing, margins, paddings, sizes, or colors beyond what the template shows.
+5. Do NOT simplify, restructure, or "improve" the layout — copy it exactly.
+6. Include all necessary imports at the top.
+7. Output clean, production-ready code with no comments or explanations.
+8. Return ONLY the component code — nothing else.`;
 
     const { text } = await generateText({
       model: groq("llama-3.3-70b-versatile"),
       prompt,
-      temperature: 0.3,
+      temperature: 0.2,
       maxTokens: 4000,
     });
 
-    let cleanCode = text
+    const cleanCode = text
       .replace(/```[\w]*\n?/g, "")
       .replace(/```$/g, "")
       .trim();
@@ -83,7 +98,7 @@ CRITICAL: The generated component must look IDENTICAL to the template, just adap
     console.error("Code generation error:", error);
     return NextResponse.json(
       { error: "Failed to generate code", details: error.message },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -11,6 +11,7 @@ import {
   Moon,
   ExternalLink,
   Search,
+  Terminal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { templates } from "@/templates/404";
@@ -27,11 +28,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 
 const templateIcons = {
-  minimal: FileCode,
-  centered: LayoutTemplate,
+  retro: Terminal,
   illustrated: Sparkles,
-  simple: Layers,
   elegant: Paintbrush,
+  centered: LayoutTemplate,
+  minimal: FileCode,
+  simple: Layers,
 };
 
 export default function TemplateSelector({
@@ -61,7 +63,7 @@ export default function TemplateSelector({
   const handlePreview = (e, templateId, theme) => {
     e.stopPropagation();
     window.open(
-      `/preview/404/${templateId}?theme=${theme || "light"}`,
+      `/preview/404/${templateId}?theme=${theme || "dark"}`,
       "_blank",
     );
   };
@@ -96,7 +98,7 @@ export default function TemplateSelector({
 
             <ToggleGroup
               type="single"
-              value={selectedTheme || "light"}
+              value={selectedTheme || "dark"}
               onValueChange={handleThemeChange}
               className="gap-1"
             >
@@ -119,7 +121,7 @@ export default function TemplateSelector({
 
         <CommandSeparator className="my-0" />
 
-        <CommandList>
+        <CommandList className="no-scrollbar overflow-y-auto">
           <CommandEmpty className="py-10 text-center">
             <div className="flex flex-col items-center gap-2">
               <Search className="w-7 h-7 text-neutral-300 dark:text-neutral-600" />
@@ -128,7 +130,6 @@ export default function TemplateSelector({
               </p>
             </div>
           </CommandEmpty>
-
           <CommandGroup
             heading="Templates"
             className="px-1 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-wide **:[[cmdk-group-heading]]:text-neutral-500 dark:**:[[cmdk-group-heading]]:text-neutral-400"
