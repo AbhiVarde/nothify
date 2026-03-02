@@ -895,6 +895,7 @@ export default function Home() {
                 width={32}
                 height={32}
                 priority
+                className="dark:invert"
               />
               <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">
                 Nothify
