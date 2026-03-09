@@ -64,6 +64,8 @@ export default function Home() {
   const [repoData, setRepoData] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [generatedCode, setGeneratedCode] = useState(null);
+  const [generatedError, setGeneratedError] = useState(null);
+  const [generateBoth, setGenerateBoth] = useState(false);
   const [prResult, setPrResult] = useState(null);
   const [monorepoApps, setMonorepoApps] = useState(null);
   const [selectedMonorepoApp, setSelectedMonorepoApp] = useState(null);
@@ -169,9 +171,7 @@ export default function Home() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      if (!res.ok) {
-        throw new Error("Failed to fetch repositories");
-      }
+      if (!res.ok) throw new Error("Failed to fetch repositories");
 
       const data = await res.json();
       setRepos(data);
@@ -204,9 +204,7 @@ export default function Home() {
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
       const response = await fetch(
-        `/api/github/tree?owner=${encodeURIComponent(
-          owner,
-        )}&repo=${encodeURIComponent(repo)}`,
+        `/api/github/tree?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`,
         { headers },
       );
 
@@ -270,9 +268,10 @@ export default function Home() {
 
     setUrl(val);
     setSelectedTemplate(null);
-    setSelectedTheme("light");
+    setSelectedTheme("dark");
     setActiveDialog(null);
     setGeneratedCode(null);
+    setGeneratedError(null);
     setPrResult(null);
     setDetectionResult(null);
     setMonorepoApps(null);
@@ -285,9 +284,10 @@ export default function Home() {
     setSelectedRepo(repoFullName);
     setIsValid(true);
     setSelectedTemplate(null);
-    setSelectedTheme("light");
+    setSelectedTheme("dark");
     setActiveDialog(null);
     setGeneratedCode(null);
+    setGeneratedError(null);
     setPrResult(null);
     setDetectionResult(null);
     setMonorepoApps(null);
@@ -298,9 +298,7 @@ export default function Home() {
       const token = await authService.getGitHubToken();
 
       const response = await fetch(
-        `/api/github/tree?owner=${encodeURIComponent(
-          owner,
-        )}&repo=${encodeURIComponent(repo)}`,
+        `/api/github/tree?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`,
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
@@ -413,34 +411,45 @@ export default function Home() {
 
     try {
       const template = templates.find((t) => t.id === selectedTemplate);
-      if (!template) {
-        console.error("Template not found:", selectedTemplate);
-        throw new Error("Template not found");
-      }
+      if (!template) throw new Error("Template not found");
 
-      const response = await fetch("/api/generate-404", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          template: selectedTemplate,
-          theme: selectedTheme,
-          detection: detection,
-          templateCode: template.component.toString(),
+      const [notFoundResponse, errorResponse] = await Promise.all([
+        fetch("/api/generate-404", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            template: selectedTemplate,
+            theme: selectedTheme,
+            detection,
+            templateCode: template.component.toString(),
+          }),
         }),
-      });
+        generateBoth && detection.errorTargetFile
+          ? fetch("/api/generate-error", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                template: selectedTemplate,
+                theme: selectedTheme,
+                detection,
+                templateCode: template.component.toString(),
+              }),
+            })
+          : Promise.resolve(null),
+      ]);
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("API error:", errorText);
-        throw new Error("Failed to generate code");
+      if (!notFoundResponse.ok) throw new Error("Failed to generate 404 code");
+
+      const notFoundData = await notFoundResponse.json();
+      setGeneratedCode(notFoundData);
+
+      if (errorResponse?.ok) {
+        const errorData = await errorResponse.json();
+        setGeneratedError(errorData);
       }
 
-      const data = await response.json();
-
-      setGeneratedCode(data);
       setIsProcessing(false);
       if (inputRef.current) inputRef.current.removeAttribute("readonly");
-
       setActiveDialog("pr_confirm");
     } catch (error) {
       console.error("Error generating code:", error);
@@ -449,7 +458,7 @@ export default function Home() {
     }
   };
 
-  const handleTemplateSelect = (templateId, theme = "light") => {
+  const handleTemplateSelect = (templateId, theme = "dark") => {
     setSelectedTemplate(templateId);
     setSelectedTheme(theme);
     setShowTemplateSelector(false);
@@ -550,9 +559,7 @@ export default function Home() {
           body: JSON.stringify({ owner, repo, token }),
         });
 
-        if (!forkResponse.ok) {
-          throw new Error("Failed to fork repository");
-        }
+        if (!forkResponse.ok) throw new Error("Failed to fork repository");
 
         const forkData = await forkResponse.json();
         owner = forkData.owner.login;
@@ -567,6 +574,8 @@ export default function Home() {
           repo,
           code: generatedCode.code,
           targetFile: generatedCode.targetFile,
+          errorCode: generatedError?.code || null,
+          errorTargetFile: generatedError?.targetFile || null,
           token,
           templateName: template?.name || selectedTemplate,
           theme: selectedTheme,
@@ -577,6 +586,7 @@ export default function Home() {
         const errorData = await response.json();
         throw new Error(errorData.error || "Failed to create PR");
       }
+
       const data = await response.json();
       setPrResult(data);
       setLoaderType(null);
@@ -651,12 +661,14 @@ export default function Home() {
       setActiveDialog(null);
       setDetectionResult(null);
       setGeneratedCode(null);
+      setGeneratedError(null);
       setPrResult(null);
       setSelectedTemplate(null);
-      setSelectedTheme("light");
+      setSelectedTheme("dark");
       setShowTemplateSelector(false);
       setIsProcessing(false);
       setLoaderType(null);
+      setGenerateBoth(false);
       sessionStorage.removeItem("nothify_needs_fork");
       sessionStorage.removeItem("nothify_auto_select_repo");
       sessionStorage.removeItem("nothify_pending_dialog");
@@ -673,7 +685,7 @@ export default function Home() {
     if (dialogType === "overwrite_confirm") {
       setDetectionResult(null);
       setSelectedTemplate(null);
-      setSelectedTheme("light");
+      setSelectedTheme("dark");
       setShowTemplateSelector(true);
       setIsProcessing(false);
       if (inputRef.current) inputRef.current.removeAttribute("readonly");
@@ -687,7 +699,7 @@ export default function Home() {
       setRepoData(null);
       setShowTemplateSelector(false);
       setSelectedTemplate(null);
-      setSelectedTheme("light");
+      setSelectedTheme("dark");
     }
   };
 
@@ -700,8 +712,7 @@ export default function Home() {
     let userGitHubLogin = null;
 
     if (repos.length > 0) {
-      const firstRepo = repos[0];
-      userGitHubLogin = firstRepo.full_name.split("/")[0];
+      userGitHubLogin = repos[0].full_name.split("/")[0];
     }
 
     if (!userGitHubLogin) {
@@ -717,13 +728,27 @@ export default function Home() {
       const fullUrl = url.startsWith("https://") ? url : `https://${url}`;
       const match = fullUrl.match(/github\.com\/([^/]+)/);
       if (match) {
-        const owner = match[1];
-        return owner.toLowerCase() !== userGitHubLogin?.toLowerCase();
+        return match[1].toLowerCase() !== userGitHubLogin?.toLowerCase();
       }
     }
 
     return false;
   };
+
+  const renderErrorToggle = () => (
+    <label className="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400 cursor-pointer select-none">
+      <input
+        type="checkbox"
+        checked={generateBoth}
+        onChange={(e) => setGenerateBoth(e.target.checked)}
+        className="rounded border-neutral-300 dark:border-neutral-700"
+      />
+      Also generate{" "}
+      <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded">
+        error.tsx
+      </code>
+    </label>
+  );
 
   const renderDialogs = () => {
     if (loaderType) return null;
@@ -742,6 +767,7 @@ export default function Home() {
         return (
           <PRConfirmDialog
             generatedCode={generatedCode}
+            generatedError={generatedError}
             user={user}
             needsFork={needsForkRequired()}
             isAuthLoading={isAuthLoading}
@@ -750,8 +776,9 @@ export default function Home() {
             onCancel={() => {
               setActiveDialog(null);
               setGeneratedCode(null);
+              setGeneratedError(null);
               setSelectedTemplate(null);
-              setSelectedTheme("light");
+              setSelectedTheme("dark");
               setShowTemplateSelector(true);
               setIsProcessing(false);
               sessionStorage.removeItem("nothify_needs_fork");
@@ -832,7 +859,6 @@ export default function Home() {
 
       case "pr_creation":
         const needsForkForLoader = sessionStorage.getItem("nothify_needs_fork");
-
         return (
           <AILinearLoader
             steps={
@@ -841,16 +867,16 @@ export default function Home() {
                     "Forking repository to your account...",
                     "Preparing Pull Request...",
                     "Creating new branch...",
-                    "Committing changes...",
-                    "Uploading file to repository...",
+                    "Committing 404 page...",
+                    ...(generatedError ? ["Committing error page..."] : []),
                     "Opening Pull Request...",
                     "✓ Pull Request created successfully",
                   ]
                 : [
                     "Preparing Pull Request...",
                     "Creating new branch...",
-                    "Committing changes...",
-                    "Uploading file to repository...",
+                    "Committing 404 page...",
+                    ...(generatedError ? ["Committing error page..."] : []),
                     "Opening Pull Request...",
                     "✓ Pull Request created successfully",
                   ]
@@ -913,6 +939,7 @@ export default function Home() {
               {[
                 "Auto-Detects Setup",
                 "Monorepo Support",
+                "error.tsx Generation",
                 "App & Pages Router",
                 "TypeScript & JavaScript",
                 "Tailwind · MUI · CSS",
@@ -972,7 +999,7 @@ export default function Home() {
               <Select value={selectedRepo} onValueChange={handleRepoSelect}>
                 <SelectTrigger className="h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
                   <div className="flex items-center gap-2">
-                    <Github className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />{" "}
+                    <Github className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
                     <SelectValue placeholder="Select a GitHub repository" />
                   </div>
                 </SelectTrigger>
@@ -996,6 +1023,7 @@ export default function Home() {
                   ))}
                 </SelectContent>
               </Select>
+
               {monorepoApps && !selectedMonorepoApp && !isProcessing && (
                 <div className="space-y-2">
                   <p className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -1028,19 +1056,22 @@ export default function Home() {
                 !isProcessing &&
                 !selectedTemplate &&
                 !loaderType && (
-                  <TemplateSelector
-                    onSelect={handleTemplateSelect}
-                    selectedTemplate={selectedTemplate}
-                    selectedTheme={selectedTheme}
-                    onThemeChange={setSelectedTheme}
-                    onClose={() => setShowTemplateSelector(false)}
-                  />
+                  <>
+                    {renderErrorToggle()}
+                    <TemplateSelector
+                      onSelect={handleTemplateSelect}
+                      selectedTemplate={selectedTemplate}
+                      selectedTheme={selectedTheme}
+                      onThemeChange={setSelectedTheme}
+                      onClose={() => setShowTemplateSelector(false)}
+                    />
+                  </>
                 )}
             </>
           ) : (
             <div className="relative">
               <div className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 items-center gap-2 text-neutral-400 pointer-events-none">
-                <Globe className="w-4 h-4 text-neutral-400 dark:text-neutral-500" />{" "}
+                <Globe className="w-4 h-4 text-neutral-400 dark:text-neutral-500" />
                 <span className="text-base text-neutral-400 dark:text-neutral-500">
                   https://
                 </span>
@@ -1108,13 +1139,16 @@ export default function Home() {
             !isProcessing &&
             !selectedTemplate &&
             !loaderType && (
-              <TemplateSelector
-                onSelect={handleTemplateSelect}
-                selectedTemplate={selectedTemplate}
-                selectedTheme={selectedTheme}
-                onThemeChange={setSelectedTheme}
-                onClose={() => setShowTemplateSelector(false)}
-              />
+              <>
+                {renderErrorToggle()}
+                <TemplateSelector
+                  onSelect={handleTemplateSelect}
+                  selectedTemplate={selectedTemplate}
+                  selectedTheme={selectedTheme}
+                  onThemeChange={setSelectedTheme}
+                  onClose={() => setShowTemplateSelector(false)}
+                />
+              </>
             )}
 
           {renderLoader()}

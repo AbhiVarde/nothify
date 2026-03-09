@@ -99,11 +99,24 @@ export function PRSuccessDialog({ prResult, onClose }) {
             </CommitRow>
           )}
 
-          {prResult.targetFile && (
+          {prResult.targetFile && !prResult.errorTargetFile && (
             <CommitRow icon={File} label="File">
               <Mono asLink href={prResult.pr_url}>
                 {prResult.targetFile}
               </Mono>
+            </CommitRow>
+          )}
+
+          {prResult.targetFile && prResult.errorTargetFile && (
+            <CommitRow icon={File} label="Files">
+              <div className="space-y-1">
+                <Mono asLink href={prResult.pr_url}>
+                  {prResult.targetFile}
+                </Mono>
+                <Mono asLink href={prResult.pr_url}>
+                  {prResult.errorTargetFile}
+                </Mono>
+              </div>
             </CommitRow>
           )}
 
