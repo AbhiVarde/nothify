@@ -912,7 +912,7 @@ export default function Home() {
   return (
     <div className="min-h-screen flex flex-col bg-neutral-50 dark:bg-neutral-950 px-4">
       <div className="flex-1 flex items-center justify-center">
-        <div className="w-full max-w-170 space-y-4">
+        <div className="w-full max-w-172.5 space-y-4">
           <div className="mt-6 text-center space-y-3 mb-8">
             <div className="flex items-center justify-center gap-2">
               <Image
