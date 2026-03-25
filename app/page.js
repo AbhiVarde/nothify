@@ -8,6 +8,7 @@ import { templates } from "@/templates/404";
 import {
   ChevronRight,
   Coffee,
+  Copy,
   CornerDownLeft,
   Github,
   Globe,
@@ -75,10 +76,16 @@ export default function Home() {
   const [detectionResult, setDetectionResult] = useState(null);
   const [loaderType, setLoaderType] = useState(null);
 
+  const [latestNextVersion, setLatestNextVersion] = useState(null);
+
   const githubRepoRegex = /^https?:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/;
 
   useEffect(() => {
     checkUser();
+    fetch("/api/nextjs-version")
+      .then((r) => r.json())
+      .then((d) => setLatestNextVersion(d.version))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -904,6 +911,10 @@ export default function Home() {
     }
   };
 
+  const activeNextVersion = selectedMonorepoApp
+    ? repoData?.subNextVersions?.[selectedMonorepoApp]
+    : repoData?.nextVersion;
+
   const canSubmit =
     isValid &&
     selectedTemplate &&
@@ -938,16 +949,17 @@ export default function Home() {
             <div className="flex flex-wrap justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 mx-auto">
               {[
                 "Auto-Detects Setup",
-                "Monorepo Support",
-                "error.tsx Generation",
+                "Next.js Version Check",
                 "App & Pages Router",
                 "TypeScript & JavaScript",
                 "Tailwind · MUI · CSS",
+                "Monorepo Support",
+                "error.tsx Generation",
+                "Smart Overwrite",
                 "Live Code Preview",
+                "Public & Private Repos",
                 "Auto PR Creation",
                 "Fork Support",
-                "Public & Private Repos",
-                "Smart Overwrite",
               ].map((item) => (
                 <span
                   key={item}
@@ -1057,7 +1069,40 @@ export default function Home() {
                 !selectedTemplate &&
                 !loaderType && (
                   <>
-                    {renderErrorToggle()}
+                    <div className="flex items-center justify-between">
+                      {renderErrorToggle()}
+                      {activeNextVersion && latestNextVersion && (
+                        <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                          <span>Next.js {activeNextVersion}</span>
+                          <span>·</span>
+                          {activeNextVersion === latestNextVersion ? (
+                            <span className="text-green-600 dark:text-green-400">
+                              up to date
+                            </span>
+                          ) : (
+                            <>
+                              <span className="text-amber-600 dark:text-amber-400">
+                                {latestNextVersion} available
+                              </span>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(
+                                    "npm install next@latest",
+                                  );
+                                  toast.success(
+                                    "npm install next@latest copied",
+                                  );
+                                }}
+                                className="cursor-pointer p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+                                title="Copy upgrade command"
+                              >
+                                <Copy size={12} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     <TemplateSelector
                       onSelect={handleTemplateSelect}
                       selectedTemplate={selectedTemplate}
@@ -1140,7 +1185,38 @@ export default function Home() {
             !selectedTemplate &&
             !loaderType && (
               <>
-                {renderErrorToggle()}
+                <div className="flex items-center justify-between">
+                  {renderErrorToggle()}
+                  {activeNextVersion && latestNextVersion && (
+                    <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                      <span>Next.js {activeNextVersion}</span>
+                      <span>·</span>
+                      {activeNextVersion === latestNextVersion ? (
+                        <span className="text-green-600 dark:text-green-400">
+                          up to date
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-amber-600 dark:text-amber-400">
+                            {latestNextVersion} available
+                          </span>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(
+                                "npm install next@latest",
+                              );
+                              toast.success("npm install next@latest copied");
+                            }}
+                            className="cursor-pointer p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+                            title="Copy upgrade command"
+                          >
+                            <Copy size={12} />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <TemplateSelector
                   onSelect={handleTemplateSelect}
                   selectedTemplate={selectedTemplate}

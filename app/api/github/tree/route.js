@@ -112,6 +112,21 @@ export async function GET(request) {
       }),
     );
 
+    const subNextVersions = {};
+    Object.entries(subPackageJsons).forEach(([appPath, pkg]) => {
+      const raw = pkg.dependencies?.next || pkg.devDependencies?.next || null;
+      if (raw) subNextVersions[appPath] = raw.replace(/^[\^~>=<]+/, "").trim();
+    });
+
+    let nextVersion = null;
+    if (packageJson) {
+      const raw =
+        packageJson.dependencies?.next ||
+        packageJson.devDependencies?.next ||
+        null;
+      if (raw) nextVersion = raw.replace(/^[\^~>=<]+/, "").trim();
+    }
+
     return NextResponse.json({
       status: isPrivate ? "private" : "public",
       tree: treeData.tree,
@@ -119,6 +134,8 @@ export async function GET(request) {
       packageJson,
       subPackageJsons,
       defaultBranch,
+      nextVersion,
+      subNextVersions,
     });
   } catch (error) {
     console.error("Error fetching tree:", error);
