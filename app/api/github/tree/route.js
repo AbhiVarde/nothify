@@ -27,11 +27,13 @@ export async function GET(request) {
     );
 
     if (!repoResponse.ok) {
+      const body = await repoResponse.json().catch(() => ({}));
+      console.error("GitHub repo fetch failed:", repoResponse.status, body);
       if (repoResponse.status === 404) {
         return NextResponse.json({ status: "not_found" }, { status: 404 });
       }
       return NextResponse.json(
-        { error: "Repository access denied" },
+        { error: "Repository access denied", details: body },
         { status: repoResponse.status },
       );
     }
