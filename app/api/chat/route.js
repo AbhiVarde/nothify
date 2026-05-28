@@ -6,6 +6,7 @@ import {
   completeStream,
   failStream,
 } from "@/lib/stream-buffer";
+import { enrichMessagesWithUrls } from "@/lib/fetch-url-context";
 
 const groq = createGroq({
   apiKey: process.env.GROQ_API_KEY,
@@ -20,9 +21,11 @@ export async function POST(req) {
 
     initStream(streamId);
 
+    const modelMessages = await enrichMessagesWithUrls(messages);
+
     const result = streamText({
       model: groq("llama-3.3-70b-versatile"),
-      messages: messages.map(({ role, content }) => ({ role, content })),
+      messages: modelMessages,
       temperature: 0.7,
       maxOutputTokens: 1024,
     });

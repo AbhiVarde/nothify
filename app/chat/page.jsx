@@ -135,6 +135,41 @@ const getAutoTitle = (msgs) => {
   return t.length > 36 ? t.slice(0, 36) + "…" : t || "New chat";
 };
 
+const URL_SPLIT = /(https?:\/\/[^\s<>]+[^\s<>,:;"')\]}>])/gi;
+
+function trimUrlTrailing(url) {
+  return url.replace(/[.,;:!?)]+$/, "");
+}
+
+function MessageBody({ content, linkClass }) {
+  if (!content) return null;
+  const parts = content.split(URL_SPLIT);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (!/^https?:\/\//i.test(part)) {
+          return <span key={i}>{part}</span>;
+        }
+        const href = trimUrlTrailing(part);
+        const suffix = part.slice(href.length);
+        return (
+          <span key={i}>
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={linkClass}
+            >
+              {href}
+            </a>
+            {suffix}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function ActionBtn({ title, onClick, active, children }) {
   return (
     <button
@@ -484,7 +519,14 @@ function ChatPane({
                         }
                       >
                         <p className="whitespace-pre-wrap break-words">
-                          {msg.content}
+                          <MessageBody
+                            content={msg.content}
+                            linkClass={
+                              isUser
+                                ? "text-sky-200 underline underline-offset-2 hover:text-white"
+                                : "text-sky-400 underline underline-offset-2 hover:text-sky-300"
+                            }
+                          />
                           {isTyping && (
                             <span className="ml-0.5 inline-block h-[1em] w-0.5 animate-pulse bg-white/40 align-text-bottom" />
                           )}
