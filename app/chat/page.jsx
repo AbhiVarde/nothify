@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback, startTransition } from "react";
+import { useEffect, useRef, useState, useCallback, startTransition, memo } from "react";
+import { flushSync } from "react-dom";
 import {
   Plus,
   Send,
@@ -267,7 +268,7 @@ function MessageActions({ msg, isLastAssistant, onFeedback, onRegenerate }) {
   );
 }
 
-function SessionRow({
+const SessionRow = memo(function SessionRow({
   session,
   isActive,
   isStreaming,
@@ -366,7 +367,7 @@ function SessionRow({
       </div>
     </li>
   );
-}
+});
 
 function ChatPane({
   sessionId,
@@ -897,7 +898,7 @@ export default function ChatPage() {
       bgFlushTimer = setTimeout(() => {
         bgFlushTimer = null;
         flushDisplay();
-      }, 120);
+      }, 250);
     };
 
     const finalizeFull = () => {
@@ -1035,7 +1036,7 @@ export default function ChatPage() {
                   messages: s.messages.map((m) =>
                     m.id === tempId ? { ...m, content, streamId } : m,
                   ),
-                  updatedAt: Date.now(),
+                  updatedAt: shouldAnimate() ? Date.now() : s.updatedAt,
                 }
               : s,
           ),
@@ -1289,13 +1290,15 @@ export default function ChatPage() {
     setDraftTitle("");
   };
 
-  const createChat = () => {
+  const createChat = useCallback(() => {
     const s = fresh();
-    setSessions((prev) => [s, ...prev]);
-    setActiveId(s.id);
+    flushSync(() => {
+      setSessions((prev) => [s, ...prev]);
+      setActiveId(s.id);
+    });
     setSidebarOpen(false);
     setEditingId(null);
-  };
+  }, []);
 
   const confirmDelete = () => {
     const id = deleteTargetId;
@@ -1314,10 +1317,10 @@ export default function ChatPage() {
     if (editingId === id) cancelEdit();
   };
 
-  const switchChat = (id) => {
-    setActiveId(id);
+  const switchChat = useCallback((id) => {
+    flushSync(() => setActiveId(id));
     setSidebarOpen(false);
-  };
+  }, []);
 
   const sortedSessions = [...sessions].sort(
     (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
