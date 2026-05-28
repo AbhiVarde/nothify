@@ -11,6 +11,11 @@ import {
   X,
   Pencil,
   Check,
+  Square,
+  Copy,
+  ThumbsUp,
+  ThumbsDown,
+  RotateCcw,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -130,6 +135,85 @@ const getAutoTitle = (msgs) => {
   return t.length > 36 ? t.slice(0, 36) + "…" : t || "New chat";
 };
 
+function ActionBtn({ title, onClick, active, children }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${
+        active
+          ? "bg-white/12 text-white/80"
+          : "text-white/35 hover:bg-white/8 hover:text-white/70"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function CopyBtn({ text }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  return (
+    <ActionBtn title={copied ? "Copied" : "Copy"} active={copied} onClick={copy}>
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-emerald-400/90" />
+      ) : (
+        <Copy className="h-3.5 w-3.5" />
+      )}
+    </ActionBtn>
+  );
+}
+
+function MessageActions({ msg, isLastAssistant, onFeedback, onRegenerate }) {
+  if (msg.role !== "assistant" || !msg.content) return null;
+
+  return (
+    <div className="mt-1.5 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+      <CopyBtn text={msg.content} />
+      <ActionBtn
+        title="Good response"
+        active={msg.feedback === "up"}
+        onClick={() => onFeedback(msg.id, "up")}
+      >
+        <ThumbsUp className="h-3.5 w-3.5" />
+      </ActionBtn>
+      <ActionBtn
+        title="Bad response"
+        active={msg.feedback === "down"}
+        onClick={() => onFeedback(msg.id, "down")}
+      >
+        <ThumbsDown className="h-3.5 w-3.5" />
+      </ActionBtn>
+      {isLastAssistant && onRegenerate && (
+        <ActionBtn title="Regenerate" onClick={() => void onRegenerate()}>
+          <RotateCcw className="h-3.5 w-3.5" />
+        </ActionBtn>
+      )}
+    </div>
+  );
+}
+
 function SessionRow({
   session,
   isActive,
@@ -231,6 +315,10 @@ function ChatPane({
   isStreaming,
   onMessagesChange,
   onStream,
+  onStop,
+  onRegenerate,
+  onEditUser,
+  onFeedback,
 }) {
   const endRef = useRef(null);
   const scrollRef = useRef(null);
@@ -238,6 +326,17 @@ function ChatPane({
   const stickToBottom = useRef(true);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState(null);
+  const [editingUserId, setEditingUserId] = useState(null);
+  const [userEditDraft, setUserEditDraft] = useState("");
+
+  const lastUserIdx = messages.reduce(
+    (acc, m, i) => (m.role === "user" ? i : acc),
+    -1,
+  );
+  const lastAssistantIdx = messages.reduce(
+    (acc, m, i) => (m.role === "assistant" ? i : acc),
+    -1,
+  );
 
   useEffect(() => {
     if (!stickToBottom.current) return;
@@ -293,6 +392,25 @@ function ChatPane({
     messages[messages.length - 1]?.role === "assistant" &&
     !messages[messages.length - 1]?.content;
 
+  const startEditUser = (msg) => {
+    if (isStreaming) return;
+    setEditingUserId(msg.id);
+    setUserEditDraft(msg.content);
+  };
+
+  const commitEditUser = async () => {
+    const text = userEditDraft.trim();
+    if (!text || !editingUserId) return;
+    setEditingUserId(null);
+    setUserEditDraft("");
+    setError(null);
+    try {
+      await onEditUser(sessionId, editingUserId, text);
+    } catch (err) {
+      setError(err.message || "Failed to send");
+    }
+  };
+
   return (
     <>
       <div
@@ -313,30 +431,95 @@ function ChatPane({
           <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8 sm:px-6">
             {messages.map((msg, i) => {
               const isUser = msg.role === "user";
-              const isLastAssistant =
+              const isTyping =
                 !isUser &&
                 i === messages.length - 1 &&
                 isStreaming &&
                 msg.content;
+              const isLastUser = isUser && i === lastUserIdx;
+              const isLastAssistant =
+                !isUser && i === lastAssistantIdx && !isStreaming;
+
               return (
                 <div
                   key={msg.id}
-                  className={isUser ? "flex justify-end" : "flex justify-start"}
+                  className={`group ${isUser ? "flex justify-end" : "flex flex-col items-start"}`}
                 >
-                  <div
-                    className={
-                      isUser
-                        ? "max-w-[min(100%,28rem)] rounded-2xl rounded-br-md bg-white/[0.1] px-4 py-3 text-[0.9375rem] leading-relaxed text-white/92 shadow-sm"
-                        : "max-w-[min(100%,36rem)] rounded-2xl rounded-bl-md px-4 py-3 text-[0.9375rem] leading-relaxed text-white/78"
-                    }
-                  >
-                    <p className="whitespace-pre-wrap break-words">
-                      {msg.content}
-                      {isLastAssistant && (
-                        <span className="ml-0.5 inline-block h-[1em] w-0.5 animate-pulse bg-white/40 align-text-bottom" />
+                  {isUser && editingUserId === msg.id ? (
+                    <div className="w-full max-w-[min(100%,28rem)] space-y-2">
+                      <textarea
+                        value={userEditDraft}
+                        onChange={(e) => setUserEditDraft(e.target.value)}
+                        rows={3}
+                        className="w-full resize-none rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm text-white/90 outline-none focus:border-white/25"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingUserId(null);
+                            setUserEditDraft("");
+                          }}
+                          className="cursor-pointer rounded-lg px-3 py-1.5 text-xs text-white/50 hover:bg-white/8"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={commitEditUser}
+                          disabled={!userEditDraft.trim()}
+                          className="cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-black disabled:opacity-30"
+                        >
+                          Save & resend
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className={
+                          isUser
+                            ? "max-w-[min(100%,28rem)] rounded-2xl rounded-br-md bg-white/[0.1] px-4 py-3 text-[0.9375rem] leading-relaxed text-white/92 shadow-sm"
+                            : "max-w-[min(100%,36rem)] rounded-2xl rounded-bl-md px-4 py-3 text-[0.9375rem] leading-relaxed text-white/78"
+                        }
+                      >
+                        <p className="whitespace-pre-wrap break-words">
+                          {msg.content}
+                          {isTyping && (
+                            <span className="ml-0.5 inline-block h-[1em] w-0.5 animate-pulse bg-white/40 align-text-bottom" />
+                          )}
+                        </p>
+                      </div>
+                      {isLastUser && !isStreaming && (
+                        <div className="mt-1 flex justify-end opacity-0 transition-opacity group-hover:opacity-100">
+                          <ActionBtn
+                            title="Edit message"
+                            onClick={() => startEditUser(msg)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </ActionBtn>
+                        </div>
                       )}
-                    </p>
-                  </div>
+                      <MessageActions
+                        msg={msg}
+                        isLastAssistant={isLastAssistant}
+                        onFeedback={(id, fb) => onFeedback(sessionId, id, fb)}
+                        onRegenerate={
+                          isLastAssistant
+                            ? async () => {
+                                try {
+                                  await onRegenerate(sessionId);
+                                } catch (e) {
+                                  setError(
+                                    e.message || "Regenerate failed",
+                                  );
+                                }
+                              }
+                            : undefined
+                        }
+                      />
+                    </>
+                  )}
                 </div>
               );
             })}
@@ -378,21 +561,33 @@ function ChatPane({
               }}
               placeholder="Message Nothify…"
               rows={1}
-              disabled={isStreaming}
-              className="max-h-[168px] min-h-6 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-6 text-white/90 placeholder:text-white/25 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+              className="max-h-[168px] min-h-6 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-6 text-white/90 placeholder:text-white/25 focus:outline-none"
             />
-            <button
-              type="button"
-              onClick={submit}
-              disabled={!draft.trim() || isStreaming}
-              aria-label="Send message"
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-white text-[#0c0c0c] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-25"
-            >
-              <Send className="h-4 w-4" />
-            </button>
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={() => onStop(sessionId)}
+                aria-label="Stop generating"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-white/15 text-white ring-1 ring-white/20 transition hover:bg-white/25"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={submit}
+                disabled={!draft.trim()}
+                aria-label="Send message"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-white text-[#0c0c0c] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-25"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <p className="mt-2.5 text-center text-[11px] text-white/20">
-            Enter to send · Shift+Enter for new line
+            {isStreaming
+              ? "Stop to keep the text shown so far"
+              : "Enter to send · Shift+Enter for new line"}
           </p>
         </div>
       </div>
@@ -413,6 +608,7 @@ export default function ChatPage() {
   const activeIdRef = useRef(activeId);
   const onStreamRef = useRef(null);
   const resumeStartedRef = useRef(false);
+  const streamAbortRef = useRef(new Map());
 
   sessionsRef.current = sessions;
   activeIdRef.current = activeId;
@@ -505,12 +701,35 @@ export default function ChatPage() {
     const streamId = resume?.streamId ?? crypto.randomUUID();
     const tempId = resume?.tempId ?? crypto.randomUUID();
     const isResume = Boolean(resume);
+    const abortController = new AbortController();
+    let aborted = false;
 
     let incomingText = resume?.incomingText ?? "";
     let displayedLen = resume?.displayedLen ?? 0;
     let streamEnded = resume?.mode === "typewriter-only";
     let typeTimer = null;
     let pendingTimer = null;
+
+    const finalizePartial = () => {
+      const content = incomingText.slice(0, displayedLen) || incomingText;
+      incomingText = content;
+      displayedLen = content.length;
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== sessionId) return s;
+          const msgs = s.messages.map((m) =>
+            m.id === tempId ? { ...m, content } : m,
+          );
+          return {
+            ...s,
+            messages: msgs,
+            title: s.titleEdited ? s.title : getAutoTitle(msgs),
+            updatedAt: Date.now(),
+          };
+        }),
+      );
+      clearPendingStream();
+    };
 
     const syncPending = () => {
       if (streamEnded && displayedLen >= incomingText.length) {
@@ -605,7 +824,17 @@ export default function ChatPage() {
       }
     };
 
+    streamAbortRef.current.set(sessionId, () => {
+      if (aborted) return;
+      aborted = true;
+      abortController.abort();
+      stopTypewriter();
+      streamEnded = true;
+      finalizePartial();
+    });
+
     const runTypewriterTick = () => {
+      if (aborted) return;
       if (displayedLen < incomingText.length) {
         displayedLen = Math.min(
           displayedLen + TYPEWRITER_CHARS_PER_TICK,
@@ -669,11 +898,12 @@ export default function ChatPage() {
             ? `/api/chat/stream/${streamId}?offset=${incomingText.length}`
             : "/api/chat",
           isReconnect
-            ? { method: "GET" }
+            ? { method: "GET", signal: abortController.signal }
             : {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ messages: baseMessages, streamId }),
+                signal: abortController.signal,
               },
         );
 
@@ -695,7 +925,7 @@ export default function ChatPage() {
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
 
-          while (true) {
+          while (!aborted) {
             const { done, value } = await reader.read();
             if (done) break;
             incomingText += decoder.decode(value, { stream: true });
@@ -708,9 +938,14 @@ export default function ChatPage() {
         syncPending();
       }
 
-      await waitForTypewriter();
+      if (!aborted) await waitForTypewriter();
+      else finalizePartial();
     } catch (err) {
       stopTypewriter();
+      if (aborted || err?.name === "AbortError") {
+        finalizePartial();
+        return;
+      }
       if (!isResume) {
         setSessions((prev) =>
           prev.map((s) =>
@@ -725,6 +960,7 @@ export default function ChatPage() {
     } finally {
       if (pendingTimer) clearTimeout(pendingTimer);
       stopTypewriter();
+      streamAbortRef.current.delete(sessionId);
       setStreamingIds((prev) => {
         const next = new Set(prev);
         next.delete(sessionId);
@@ -734,6 +970,63 @@ export default function ChatPage() {
   }, []);
 
   onStreamRef.current = onStream;
+
+  const stopStream = useCallback((sessionId) => {
+    streamAbortRef.current.get(sessionId)?.();
+  }, []);
+
+  const setFeedback = useCallback((sessionId, msgId, feedback) => {
+    setSessions((prev) =>
+      prev.map((s) => {
+        if (s.id !== sessionId) return s;
+        return {
+          ...s,
+          messages: s.messages.map((m) =>
+            m.id === msgId
+              ? { ...m, feedback: m.feedback === feedback ? null : feedback }
+              : m,
+          ),
+        };
+      }),
+    );
+  }, []);
+
+  const regenerate = useCallback(
+    async (sessionId) => {
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!session?.messages.length) return;
+      const msgs = session.messages;
+      let end = msgs.length;
+      if (msgs[end - 1]?.role === "assistant") end -= 1;
+      const base = msgs.slice(0, end);
+      if (!base.length || base[base.length - 1]?.role !== "user") return;
+      stopStream(sessionId);
+      onMessagesChange(sessionId, base);
+      try {
+        await onStream(sessionId, base);
+      } catch (err) {
+        if (err?.name !== "AbortError") throw err;
+      }
+    },
+    [onMessagesChange, onStream, stopStream],
+  );
+
+  const editUserMessage = useCallback(
+    async (sessionId, msgId, newContent) => {
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!session) return;
+      const idx = session.messages.findIndex((m) => m.id === msgId);
+      if (idx < 0) return;
+      const base = [
+        ...session.messages.slice(0, idx),
+        { ...session.messages[idx], content: newContent },
+      ];
+      stopStream(sessionId);
+      onMessagesChange(sessionId, base, { bumpUpdated: true });
+      await onStream(sessionId, base);
+    },
+    [onMessagesChange, onStream, stopStream],
+  );
 
   const renameSession = useCallback((sid, title) => {
     const trimmed = title.trim() || "New chat";
@@ -893,6 +1186,10 @@ export default function ChatPage() {
             isStreaming={streamingIds.has(active.id)}
             onMessagesChange={onMessagesChange}
             onStream={onStream}
+            onStop={stopStream}
+            onRegenerate={regenerate}
+            onEditUser={editUserMessage}
+            onFeedback={setFeedback}
           />
         )}
       </main>
