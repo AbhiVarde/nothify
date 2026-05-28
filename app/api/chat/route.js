@@ -5,12 +5,31 @@ import {
   appendToStream,
   completeStream,
   failStream,
+  getStreamState,
+  waitForUpdate,
 } from "@/lib/stream-buffer";
 import { enrichMessagesWithUrls } from "@/lib/fetch-url-context";
 
-const groq = createGroq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+
+// Fully detached from HTTP — survives client disconnect
+async function runLLMStream(streamId, messages) {
+  try {
+    const modelMessages = await enrichMessagesWithUrls(messages);
+    const result = streamText({
+      model: groq("llama-3.3-70b-versatile"),
+      messages: modelMessages,
+      temperature: 0.7,
+      maxOutputTokens: 1024,
+    });
+    for await (const chunk of result.textStream) {
+      await appendToStream(streamId, chunk);
+    }
+    await completeStream(streamId);
+  } catch (err) {
+    await failStream(streamId, err.message || "Stream failed");
+  }
+}
 
 export async function POST(req) {
   let streamId;
@@ -19,61 +38,48 @@ export async function POST(req) {
     const { messages, streamId: clientStreamId } = body;
     streamId = clientStreamId || crypto.randomUUID();
 
-    initStream(streamId);
+    await initStream(streamId);
 
-    const modelMessages = await enrichMessagesWithUrls(messages);
+    // Fire and forget — NOT tied to this HTTP request
+    // Continues writing to Redis even after client closes tab
+    void runLLMStream(streamId, messages);
 
-    const result = streamText({
-      model: groq("llama-3.3-70b-versatile"),
-      messages: modelMessages,
-      temperature: 0.7,
-      maxOutputTokens: 1024,
-    });
-
-    const encoded = new ReadableStream({
+    // Response just reads from Redis — same as reconnect endpoint
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
       async start(controller) {
-        const encoder = new TextEncoder();
+        let sent = 0;
         try {
-          for await (const chunk of result.textStream) {
-            appendToStream(streamId, chunk);
-            try {
-              controller.enqueue(encoder.encode(chunk));
-            } catch {
-              /* client disconnected (e.g. page reload) — keep buffering */
+          while (true) {
+            const { text, done, error } = await getStreamState(streamId, sent);
+            if (text.length > 0) {
+              controller.enqueue(encoder.encode(text));
+              sent += text.length;
             }
+            if (done) {
+              if (error) controller.error(new Error(error));
+              else controller.close();
+              return;
+            }
+            await waitForUpdate(streamId);
           }
-          completeStream(streamId);
-          try {
-            controller.close();
-          } catch {
-            /* client already gone */
-          }
-        } catch (error) {
-          failStream(streamId, error.message || "Stream failed");
-          try {
-            controller.error(error);
-          } catch {
-            /* client already gone */
-          }
+        } catch {
+          try { controller.close(); } catch { /* ignore */ }
         }
       },
     });
 
-    return new Response(encoded, {
+    return new Response(stream, {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "X-Stream-Id": streamId,
       },
     });
   } catch (error) {
-    if (streamId) failStream(streamId, error.message || "Internal server error");
-    console.error("API Error:", error);
+    if (streamId) await failStream(streamId, error.message || "Internal server error");
     return new Response(
       JSON.stringify({ error: error.message || "Internal server error" }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      },
+      { status: 500, headers: { "Content-Type": "application/json" } },
     );
   }
 }

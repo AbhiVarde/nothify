@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, startTransition } from "react";
 import {
   Plus,
   Send,
@@ -33,9 +33,8 @@ const STORAGE_ACTIVE = "nothify_v3_active";
 const STORAGE_PENDING = "nothify_pending_stream";
 const PENDING_MAX_AGE_MS = 15 * 60 * 1000;
 
-/** Visible typing speed (ms between each revealed character) */
-const TYPEWRITER_MS = 32;
-const TYPEWRITER_CHARS_PER_TICK = 1;
+const TYPEWRITER_MS = 16;
+const TYPEWRITER_CHARS_PER_TICK = 4;
 
 const loadSessions = () => {
   if (typeof window === "undefined") return null;
@@ -109,6 +108,26 @@ const clearPendingStream = () => {
   }
 };
 
+function findPendingFromSessions(sessionList) {
+  for (const s of sessionList) {
+    const msgs = s.messages;
+    if (!msgs?.length) continue;
+    const last = msgs[msgs.length - 1];
+    if (last?.role === "assistant" && last.streamId) {
+      return {
+        streamId: last.streamId,
+        sessionId: s.id,
+        tempId: last.id,
+        baseMessages: msgs.slice(0, -1),
+        incomingText: typeof last.content === "string" ? last.content : "",
+        displayedLen: 0,
+        streamEnded: false,
+      };
+    }
+  }
+  return null;
+}
+
 const normalizeSessions = (list) =>
   list.map((s) => ({
     id: s.id ?? crypto.randomUUID(),
@@ -176,11 +195,10 @@ function ActionBtn({ title, onClick, active, children }) {
       type="button"
       title={title}
       onClick={onClick}
-      className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${
-        active
+      className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${active
           ? "bg-white/12 text-white/80"
           : "text-white/35 hover:bg-white/8 hover:text-white/70"
-      }`}
+        }`}
     >
       {children}
     </button>
@@ -252,6 +270,7 @@ function MessageActions({ msg, isLastAssistant, onFeedback, onRegenerate }) {
 function SessionRow({
   session,
   isActive,
+  isStreaming,
   isEditing,
   draftTitle,
   onDraftChange,
@@ -276,13 +295,18 @@ function SessionRow({
         onKeyDown={(e) => {
           if (e.key === "Enter" && !isEditing) onSelect(session.id);
         }}
-        className={`group flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
-          isActive
+        className={`group flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${isActive
             ? "bg-white/[0.08] text-white/90"
             : "text-white/35 hover:bg-white/[0.04] hover:text-white/65"
-        }`}
+          }`}
       >
         <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-60" />
+        {isStreaming && (
+          <span
+            className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-sky-400/80"
+            title="Still generating"
+          />
+        )}
         {isEditing ? (
           <input
             ref={inputRef}
@@ -549,14 +573,14 @@ function ChatPane({
                         onRegenerate={
                           isLastAssistant
                             ? async () => {
-                                try {
-                                  await onRegenerate(sessionId);
-                                } catch (e) {
-                                  setError(
-                                    e.message || "Regenerate failed",
-                                  );
-                                }
+                              try {
+                                await onRegenerate(sessionId);
+                              } catch (e) {
+                                setError(
+                                  e.message || "Regenerate failed",
+                                );
                               }
+                            }
                             : undefined
                         }
                       />
@@ -651,9 +675,18 @@ export default function ChatPage() {
   const onStreamRef = useRef(null);
   const resumeStartedRef = useRef(false);
   const streamAbortRef = useRef(new Map());
+  /** Typewriter only while user stays on this chat from send; off after reload/switch tab */
+  const streamLiveRef = useRef(new Map());
+  const pendingSnapshotRef = useRef(null);
 
   sessionsRef.current = sessions;
   activeIdRef.current = activeId;
+
+  useEffect(() => {
+    for (const sid of streamingIds) {
+      if (sid !== activeId) streamLiveRef.current.set(sid, false);
+    }
+  }, [activeId, streamingIds]);
 
   useEffect(() => {
     const stored = loadSessions();
@@ -680,33 +713,122 @@ export default function ChatPage() {
 
   useEffect(() => {
     const onBeforeUnload = () => {
+      if (pendingSnapshotRef.current) {
+        savePendingStream({
+          ...pendingSnapshotRef.current,
+          updatedAt: Date.now(),
+        });
+      }
       persist(sessionsRef.current, activeIdRef.current);
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, []);
 
+  const applyStreamText = useCallback((pending, text, { clearPending } = {}) => {
+    if (!text) return;
+    setSessions((prev) =>
+      prev.map((s) => {
+        if (s.id !== pending.sessionId) return s;
+        const hasAssistant = s.messages.some((m) => m.id === pending.tempId);
+        const messages = hasAssistant
+          ? s.messages.map((m) => {
+              if (m.id !== pending.tempId) return m;
+              if (clearPending) {
+                const { streamId: _s, ...rest } = m;
+                return { ...rest, content: text };
+              }
+              return { ...m, content: text, streamId: pending.streamId };
+            })
+          : [
+              ...(pending.baseMessages ?? []),
+              {
+                id: pending.tempId,
+                role: "assistant",
+                content: text,
+                streamId: clearPending ? undefined : pending.streamId,
+              },
+            ];
+        return {
+          ...s,
+          messages,
+          title: s.titleEdited ? s.title : getAutoTitle(messages),
+          updatedAt: Date.now(),
+        };
+      }),
+    );
+    if (clearPending) clearPendingStream();
+  }, []);
+
   useEffect(() => {
     if (!hydrated || resumeStartedRef.current) return;
-    const pending = loadPendingStream();
+    let pending = loadPendingStream();
+    if (!pending) pending = findPendingFromSessions(sessionsRef.current);
     if (!pending) return;
-
-    const done =
-      pending.streamEnded &&
-      pending.displayedLen >= (pending.incomingText?.length ?? 0);
-    if (done) {
-      clearPendingStream();
-      return;
-    }
 
     resumeStartedRef.current = true;
     setActiveId(pending.sessionId);
 
-    const mode = pending.streamEnded ? "typewriter-only" : "reconnect";
-    onStreamRef.current?.(pending.sessionId, pending.baseMessages ?? [], {
-      resume: { ...pending, mode },
-    });
-  }, [hydrated]);
+    (async () => {
+      let snapshotText = pending.incomingText ?? "";
+
+      try {
+        const res = await fetch(`/api/chat/stream/${pending.streamId}/status`);
+        if (res.ok) {
+          const snap = await res.json();
+          if (snap.text) snapshotText = snap.text;
+
+          if (snap.done) {
+            applyStreamText(pending, snapshotText, { clearPending: true });
+            setStreamingIds((prev) => {
+              const next = new Set(prev);
+              next.delete(pending.sessionId);
+              return next;
+            });
+            return;
+          }
+
+          if (snapshotText) applyStreamText(pending, snapshotText);
+        }
+      } catch {
+        /* reconnect below */
+      }
+
+      onStreamRef.current?.(pending.sessionId, pending.baseMessages ?? [], {
+        resume: {
+          ...pending,
+          mode: "reconnect",
+          incomingText: snapshotText,
+          displayedLen: snapshotText.length,
+        },
+      });
+    })();
+  }, [hydrated, applyStreamText]);
+
+  useEffect(() => {
+    if (!hydrated || !activeId) return;
+    const pending = loadPendingStream();
+    if (!pending || pending.sessionId !== activeId) return;
+
+    (async () => {
+      try {
+        const res = await fetch(`/api/chat/stream/${pending.streamId}/status`);
+        if (!res.ok) return;
+        const snap = await res.json();
+        if (snap.text) applyStreamText(pending, snap.text);
+        if (snap.done) {
+          applyStreamText(pending, snap.text, { clearPending: true });
+          setStreamingIds((prev) => {
+            const next = new Set(prev);
+            next.delete(pending.sessionId);
+            return next;
+          });
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, [activeId, hydrated, applyStreamText]);
 
   const active = sessions.find((s) => s.id === activeId) ?? null;
 
@@ -751,6 +873,56 @@ export default function ChatPage() {
     let streamEnded = resume?.mode === "typewriter-only";
     let typeTimer = null;
     let pendingTimer = null;
+    let bgFlushTimer = null;
+
+    const shouldAnimate = () =>
+      streamLiveRef.current.get(sessionId) === true &&
+      activeIdRef.current === sessionId;
+
+    const showFullText = () => {
+      displayedLen = incomingText.length;
+      setAssistantContent(incomingText);
+    };
+
+    const flushDisplay = () => {
+      if (shouldAnimate()) {
+        return;
+      }
+      showFullText();
+    };
+
+    const scheduleFlushDisplay = () => {
+      if (shouldAnimate()) return;
+      if (bgFlushTimer) return;
+      bgFlushTimer = setTimeout(() => {
+        bgFlushTimer = null;
+        flushDisplay();
+      }, 120);
+    };
+
+    const finalizeFull = () => {
+      stopTypewriter();
+      incomingText = incomingText.slice(0, displayedLen) || incomingText;
+      displayedLen = incomingText.length;
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== sessionId) return s;
+          const msgs = s.messages.map((m) => {
+            if (m.id !== tempId) return m;
+            const { streamId: _sid, ...rest } = m;
+            return { ...rest, content: incomingText };
+          });
+          return {
+            ...s,
+            messages: msgs,
+            title: s.titleEdited ? s.title : getAutoTitle(msgs),
+            updatedAt: Date.now(),
+          };
+        }),
+      );
+      pendingSnapshotRef.current = null;
+      clearPendingStream();
+    };
 
     const finalizePartial = () => {
       const content = incomingText.slice(0, displayedLen) || incomingText;
@@ -773,12 +945,20 @@ export default function ChatPage() {
       clearPendingStream();
     };
 
+    if (isResume) streamLiveRef.current.set(sessionId, false);
+    else
+      streamLiveRef.current.set(
+        sessionId,
+        activeIdRef.current === sessionId,
+      );
+
     const syncPending = () => {
       if (streamEnded && displayedLen >= incomingText.length) {
+        pendingSnapshotRef.current = null;
         clearPendingStream();
         return;
       }
-      savePendingStream({
+      const snap = {
         streamId,
         sessionId,
         tempId,
@@ -786,8 +966,12 @@ export default function ChatPage() {
         incomingText,
         displayedLen,
         streamEnded,
-      });
+      };
+      pendingSnapshotRef.current = snap;
+      savePendingStream(snap);
     };
+
+    syncPending();
 
     const schedulePendingSync = () => {
       if (pendingTimer) return;
@@ -806,13 +990,13 @@ export default function ChatPage() {
         prev.map((s) =>
           s.id === sessionId
             ? {
-                ...s,
-                messages: [
-                  ...baseMessages,
-                  { id: tempId, role: "assistant", content: "" },
-                ],
-                updatedAt: Date.now(),
-              }
+              ...s,
+              messages: [
+                ...baseMessages,
+                { id: tempId, role: "assistant", content: "", streamId },
+              ],
+              updatedAt: Date.now(),
+            }
             : s,
         ),
       );
@@ -823,40 +1007,43 @@ export default function ChatPage() {
           const hasAssistant = s.messages.some((m) => m.id === tempId);
           const messages = hasAssistant
             ? s.messages.map((m) =>
-                m.id === tempId
-                  ? { ...m, content: initialAssistantContent }
-                  : m,
-              )
+              m.id === tempId
+                ? { ...m, content: initialAssistantContent }
+                : m,
+            )
             : [
-                ...baseMessages,
+              ...baseMessages,
                 {
                   id: tempId,
                   role: "assistant",
                   content: initialAssistantContent,
+                  streamId,
                 },
-              ];
+            ];
           return { ...s, messages, updatedAt: Date.now() };
         }),
       );
     }
 
-    syncPending();
-
     const setAssistantContent = (content) => {
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? {
-                ...s,
-                messages: s.messages.map((m) =>
-                  m.id === tempId ? { ...m, content } : m,
-                ),
-                updatedAt: Date.now(),
-              }
-            : s,
-        ),
-      );
-      schedulePendingSync();
+      const apply = () => {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === sessionId
+              ? {
+                  ...s,
+                  messages: s.messages.map((m) =>
+                    m.id === tempId ? { ...m, content, streamId } : m,
+                  ),
+                  updatedAt: Date.now(),
+                }
+              : s,
+          ),
+        );
+        schedulePendingSync();
+      };
+      if (shouldAnimate()) apply();
+      else startTransition(apply);
     };
 
     const stopTypewriter = () => {
@@ -877,6 +1064,18 @@ export default function ChatPage() {
 
     const runTypewriterTick = () => {
       if (aborted) return;
+
+      if (!shouldAnimate()) {
+        if (displayedLen < incomingText.length) showFullText();
+        if (!streamEnded) {
+          typeTimer = setTimeout(runTypewriterTick, 80);
+          return;
+        }
+        typeTimer = null;
+        finalizeFull();
+        return;
+      }
+
       if (displayedLen < incomingText.length) {
         displayedLen = Math.min(
           displayedLen + TYPEWRITER_CHARS_PER_TICK,
@@ -893,21 +1092,7 @@ export default function ChatPage() {
       }
 
       typeTimer = null;
-      setSessions((prev) =>
-        prev.map((s) => {
-          if (s.id !== sessionId) return s;
-          const msgs = s.messages.map((m) =>
-            m.id === tempId ? { ...m, content: incomingText } : m,
-          );
-          return {
-            ...s,
-            messages: msgs,
-            title: s.titleEdited ? s.title : getAutoTitle(msgs),
-            updatedAt: Date.now(),
-          };
-        }),
-      );
-      clearPendingStream();
+      finalizeFull();
     };
 
     const startTypewriter = () => {
@@ -931,7 +1116,7 @@ export default function ChatPage() {
       });
 
     try {
-      startTypewriter();
+      if (shouldAnimate()) startTypewriter();
 
       if (resume?.mode !== "typewriter-only") {
         const isReconnect = resume?.mode === "reconnect";
@@ -942,11 +1127,11 @@ export default function ChatPage() {
           isReconnect
             ? { method: "GET", signal: abortController.signal }
             : {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ messages: baseMessages, streamId }),
-                signal: abortController.signal,
-              },
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ messages: baseMessages, streamId }),
+              signal: abortController.signal,
+            },
         );
 
         if (!response.ok) {
@@ -971,17 +1156,27 @@ export default function ChatPage() {
             const { done, value } = await reader.read();
             if (done) break;
             incomingText += decoder.decode(value, { stream: true });
+            scheduleFlushDisplay();
             schedulePendingSync();
           }
           incomingText += decoder.decode();
+          scheduleFlushDisplay();
         }
 
         streamEnded = true;
         syncPending();
       }
 
-      if (!aborted) await waitForTypewriter();
-      else finalizePartial();
+      if (!aborted) {
+        if (shouldAnimate()) {
+          await waitForTypewriter();
+        } else {
+          showFullText();
+          finalizeFull();
+        }
+      } else {
+        finalizePartial();
+      }
     } catch (err) {
       stopTypewriter();
       if (aborted || err?.name === "AbortError") {
@@ -1001,7 +1196,10 @@ export default function ChatPage() {
       throw err;
     } finally {
       if (pendingTimer) clearTimeout(pendingTimer);
+      if (bgFlushTimer) clearTimeout(bgFlushTimer);
+      flushDisplay();
       stopTypewriter();
+      streamLiveRef.current.delete(sessionId);
       streamAbortRef.current.delete(sessionId);
       setStreamingIds((prev) => {
         const next = new Set(prev);
@@ -1147,6 +1345,7 @@ export default function ChatPage() {
               key={s.id}
               session={s}
               isActive={s.id === activeId}
+              isStreaming={streamingIds.has(s.id)}
               isEditing={editingId === s.id}
               draftTitle={draftTitle}
               onDraftChange={setDraftTitle}

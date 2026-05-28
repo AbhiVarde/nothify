@@ -1,7 +1,4 @@
-import {
-  getStream,
-  waitForStreamUpdate,
-} from "@/lib/stream-buffer";
+import { getStreamState, waitForUpdate } from "@/lib/stream-buffer";
 
 export async function GET(req, { params }) {
   const { id } = await params;
@@ -10,8 +7,9 @@ export async function GET(req, { params }) {
     parseInt(new URL(req.url).searchParams.get("offset") || "0", 10) || 0,
   );
 
-  const entry = getStream(id);
-  if (!entry) {
+  // Check the stream exists at all
+  const initial = await getStreamState(id, 0);
+  if (!initial.exists) {
     return Response.json(
       { error: "Stream not found or expired" },
       { status: 404 },
@@ -24,29 +22,26 @@ export async function GET(req, { params }) {
     async start(controller) {
       let sent = offset;
 
-      const pump = () => {
-        const current = getStream(id);
-        if (!current) {
-          controller.close();
-          return true;
+      while (true) {
+        const { text, done, error } = await getStreamState(id, sent);
+
+        // Send whatever new text has arrived since our last position
+        if (text.length > 0) {
+          controller.enqueue(encoder.encode(text));
+          sent += text.length;
         }
-        if (sent < current.text.length) {
-          controller.enqueue(encoder.encode(current.text.slice(sent)));
-          sent = current.text.length;
-        }
-        if (current.done) {
-          if (current.error) {
-            controller.error(new Error(current.error));
+
+        if (done) {
+          if (error) {
+            controller.error(new Error(error));
           } else {
             controller.close();
           }
-          return true;
+          return;
         }
-        return false;
-      };
 
-      while (!pump()) {
-        await waitForStreamUpdate(id);
+        // Still generating — park here until Redis tells us there's more
+        await waitForUpdate(id);
       }
     },
   });
