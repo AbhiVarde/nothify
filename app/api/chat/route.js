@@ -20,7 +20,7 @@ async function runLLMStream(streamId, messages) {
       model: groq("llama-3.3-70b-versatile"),
       messages: modelMessages,
       temperature: 0.7,
-      maxOutputTokens: 1024,
+      maxOutputTokens: 8192,
     });
     for await (const chunk of result.textStream) {
       await appendToStream(streamId, chunk);
