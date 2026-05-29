@@ -197,8 +197,8 @@ function ActionBtn({ title, onClick, active, children }) {
       title={title}
       onClick={onClick}
       className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${active
-          ? "bg-white/12 text-white/80"
-          : "text-white/35 hover:bg-white/8 hover:text-white/70"
+        ? "bg-white/12 text-white/80"
+        : "text-white/35 hover:bg-white/8 hover:text-white/70"
         }`}
     >
       {children}
@@ -297,8 +297,8 @@ const SessionRow = memo(function SessionRow({
           if (e.key === "Enter" && !isEditing) onSelect(session.id);
         }}
         className={`group flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${isActive
-            ? "bg-white/[0.08] text-white/90"
-            : "text-white/35 hover:bg-white/[0.04] hover:text-white/65"
+          ? "bg-white/[0.08] text-white/90"
+          : "text-white/35 hover:bg-white/[0.04] hover:text-white/65"
           }`}
       >
         <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-60" />
@@ -734,22 +734,22 @@ export default function ChatPage() {
         const hasAssistant = s.messages.some((m) => m.id === pending.tempId);
         const messages = hasAssistant
           ? s.messages.map((m) => {
-              if (m.id !== pending.tempId) return m;
-              if (clearPending) {
-                const { streamId: _s, ...rest } = m;
-                return { ...rest, content: text };
-              }
-              return { ...m, content: text, streamId: pending.streamId };
-            })
+            if (m.id !== pending.tempId) return m;
+            if (clearPending) {
+              const { streamId: _s, ...rest } = m;
+              return { ...rest, content: text };
+            }
+            return { ...m, content: text, streamId: pending.streamId };
+          })
           : [
-              ...(pending.baseMessages ?? []),
-              {
-                id: pending.tempId,
-                role: "assistant",
-                content: text,
-                streamId: clearPending ? undefined : pending.streamId,
-              },
-            ];
+            ...(pending.baseMessages ?? []),
+            {
+              id: pending.tempId,
+              role: "assistant",
+              content: text,
+              streamId: clearPending ? undefined : pending.streamId,
+            },
+          ];
         return {
           ...s,
           messages,
@@ -1014,12 +1014,12 @@ export default function ChatPage() {
             )
             : [
               ...baseMessages,
-                {
-                  id: tempId,
-                  role: "assistant",
-                  content: initialAssistantContent,
-                  streamId,
-                },
+              {
+                id: tempId,
+                role: "assistant",
+                content: initialAssistantContent,
+                streamId,
+              },
             ];
           return { ...s, messages, updatedAt: Date.now() };
         }),
@@ -1032,12 +1032,12 @@ export default function ChatPage() {
           prev.map((s) =>
             s.id === sessionId
               ? {
-                  ...s,
-                  messages: s.messages.map((m) =>
-                    m.id === tempId ? { ...m, content, streamId } : m,
-                  ),
-                  updatedAt: shouldAnimate() ? Date.now() : s.updatedAt,
-                }
+                ...s,
+                messages: s.messages.map((m) =>
+                  m.id === tempId ? { ...m, content, streamId } : m,
+                ),
+                updatedAt: shouldAnimate() ? Date.now() : s.updatedAt,
+              }
               : s,
           ),
         );
@@ -1292,10 +1292,8 @@ export default function ChatPage() {
 
   const createChat = useCallback(() => {
     const s = fresh();
-    flushSync(() => {
-      setSessions((prev) => [s, ...prev]);
-      setActiveId(s.id);
-    });
+    setSessions((prev) => [s, ...prev]);
+    setActiveId(s.id);
     setSidebarOpen(false);
     setEditingId(null);
   }, []);
@@ -1318,7 +1316,7 @@ export default function ChatPage() {
   };
 
   const switchChat = useCallback((id) => {
-    flushSync(() => setActiveId(id));
+    setActiveId(id);
     setSidebarOpen(false);
   }, []);
 
@@ -1375,7 +1373,7 @@ export default function ChatPage() {
   return (
     <div className="flex h-dvh overflow-hidden bg-[#0c0c0c] text-white">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#0a0a0a] md:flex">
-        <SidebarContent />
+        {SidebarContent()}
       </aside>
 
       {sidebarOpen && (
@@ -1395,7 +1393,7 @@ export default function ChatPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <SidebarContent />
+            {SidebarContent()}
           </aside>
         </div>
       )}
