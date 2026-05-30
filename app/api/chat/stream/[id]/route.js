@@ -7,7 +7,6 @@ export async function GET(req, { params }) {
     parseInt(new URL(req.url).searchParams.get("offset") || "0", 10) || 0,
   );
 
-  // Check the stream exists at all
   const initial = await getStreamState(id, 0);
   if (!initial.exists) {
     return Response.json(
@@ -17,30 +16,20 @@ export async function GET(req, { params }) {
   }
 
   const encoder = new TextEncoder();
-
   const stream = new ReadableStream({
     async start(controller) {
       let sent = offset;
-
       while (true) {
         const { text, done, error } = await getStreamState(id, sent);
-
-        // Send whatever new text has arrived since our last position
         if (text.length > 0) {
           controller.enqueue(encoder.encode(text));
           sent += text.length;
         }
-
         if (done) {
-          if (error) {
-            controller.error(new Error(error));
-          } else {
-            controller.close();
-          }
+          if (error) controller.error(new Error(error));
+          else controller.close();
           return;
         }
-
-        // Still generating — park here until Redis tells us there's more
         await waitForUpdate(id);
       }
     },

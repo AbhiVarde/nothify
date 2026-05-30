@@ -12,7 +12,6 @@ import { enrichMessagesWithUrls } from "@/lib/fetch-url-context";
 
 const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
 
-// Fully detached from HTTP — survives client disconnect
 async function runLLMStream(streamId, messages) {
   try {
     const modelMessages = await enrichMessagesWithUrls(messages);
@@ -39,12 +38,8 @@ export async function POST(req) {
     streamId = clientStreamId || crypto.randomUUID();
 
     await initStream(streamId);
-
-    // Fire and forget — NOT tied to this HTTP request
-    // Continues writing to Redis even after client closes tab
     void runLLMStream(streamId, messages);
 
-    // Response just reads from Redis — same as reconnect endpoint
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
@@ -64,7 +59,9 @@ export async function POST(req) {
             await waitForUpdate(streamId);
           }
         } catch {
-          try { controller.close(); } catch { /* ignore */ }
+          try {
+            controller.close();
+          } catch {}
         }
       },
     });
@@ -76,10 +73,14 @@ export async function POST(req) {
       },
     });
   } catch (error) {
-    if (streamId) await failStream(streamId, error.message || "Internal server error");
+    if (streamId)
+      await failStream(streamId, error.message || "Internal server error");
     return new Response(
       JSON.stringify({ error: error.message || "Internal server error" }),
-      { status: 500, headers: { "Content-Type": "application/json" } },
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      },
     );
   }
 }

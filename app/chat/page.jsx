@@ -1,7 +1,12 @@
 "use client";
-
-import { useEffect, useRef, useState, useCallback, startTransition, memo } from "react";
-import { flushSync } from "react-dom";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  startTransition,
+  memo,
+} from "react";
 import {
   Plus,
   Send,
@@ -17,6 +22,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   RotateCcw,
+  MoreHorizontal,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -28,12 +34,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeHighlight from "rehype-highlight";
+import "highlight.js/styles/atom-one-dark.css";
 
 const STORAGE_SESSIONS = "nothify_v3_sessions";
 const STORAGE_ACTIVE = "nothify_v3_active";
 const STORAGE_PENDING = "nothify_pending_stream";
 const PENDING_MAX_AGE_MS = 15 * 60 * 1000;
-
 const TYPEWRITER_MS = 16;
 const TYPEWRITER_CHARS_PER_TICK = 4;
 
@@ -50,9 +64,7 @@ const loadSessions = () => {
       const d = JSON.parse(legacy);
       if (Array.isArray(d) && d.length > 0) return normalizeSessions(d);
     }
-  } catch {
-    /* ignore */
-  }
+  } catch {}
   return null;
 };
 
@@ -69,9 +81,7 @@ const persist = (sessions, activeId) => {
   try {
     localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(sessions));
     if (activeId) localStorage.setItem(STORAGE_ACTIVE, activeId);
-  } catch {
-    /* quota */
-  }
+  } catch {}
 };
 
 const savePendingStream = (state) => {
@@ -80,9 +90,7 @@ const savePendingStream = (state) => {
       STORAGE_PENDING,
       JSON.stringify({ ...state, updatedAt: Date.now() }),
     );
-  } catch {
-    /* quota */
-  }
+  } catch {}
 };
 
 const loadPendingStream = () => {
@@ -104,9 +112,7 @@ const loadPendingStream = () => {
 const clearPendingStream = () => {
   try {
     localStorage.removeItem(STORAGE_PENDING);
-  } catch {
-    /* ignore */
-  }
+  } catch {}
 };
 
 function findPendingFromSessions(sessionList) {
@@ -155,38 +161,48 @@ const getAutoTitle = (msgs) => {
   return t.length > 36 ? t.slice(0, 36) + "…" : t || "New chat";
 };
 
-const URL_SPLIT = /(https?:\/\/[^\s<>]+[^\s<>,:;"')\]}>])/gi;
-
-function trimUrlTrailing(url) {
-  return url.replace(/[.,;:!?)]+$/, "");
-}
-
 function MessageBody({ content, linkClass }) {
   if (!content) return null;
-  const parts = content.split(URL_SPLIT);
   return (
-    <>
-      {parts.map((part, i) => {
-        if (!/^https?:\/\//i.test(part)) {
-          return <span key={i}>{part}</span>;
-        }
-        const href = trimUrlTrailing(part);
-        const suffix = part.slice(href.length);
-        return (
-          <span key={i}>
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={linkClass}
-            >
-              {href}
-            </a>
-            {suffix}
-          </span>
-        );
-      })}
-    </>
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeHighlight]}
+      components={{
+        a: ({ href, children }) => (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={
+              linkClass ||
+              "text-sky-400 underline underline-offset-2 hover:text-sky-300"
+            }
+          >
+            {children}
+          </a>
+        ),
+        code: ({ className, children, ...props }) => {
+          const isInline = !className;
+          if (isInline) {
+            return (
+              <code
+                className="rounded bg-white/10 px-1 py-0.5 text-sm"
+                {...props}
+              >
+                {children}
+              </code>
+            );
+          }
+          return (
+            <code className={className} {...props}>
+              {children}
+            </code>
+          );
+        },
+      }}
+    >
+      {content}
+    </ReactMarkdown>
   );
 }
 
@@ -196,10 +212,11 @@ function ActionBtn({ title, onClick, active, children }) {
       type="button"
       title={title}
       onClick={onClick}
-      className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${active
-        ? "bg-white/12 text-white/80"
-        : "text-white/35 hover:bg-white/8 hover:text-white/70"
-        }`}
+      className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${
+        active
+          ? "bg-white/12 text-white/80"
+          : "text-white/35 hover:bg-white/8 hover:text-white/70"
+      }`}
     >
       {children}
     </button>
@@ -223,13 +240,15 @@ function CopyBtn({ text }) {
       setCopied(true);
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   };
 
   return (
-    <ActionBtn title={copied ? "Copied" : "Copy"} active={copied} onClick={copy}>
+    <ActionBtn
+      title={copied ? "Copied" : "Copy"}
+      active={copied}
+      onClick={copy}
+    >
       {copied ? (
         <Check className="h-3.5 w-3.5 text-emerald-400/90" />
       ) : (
@@ -282,6 +301,7 @@ const SessionRow = memo(function SessionRow({
   onDelete,
 }) {
   const inputRef = useRef(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   useEffect(() => {
     if (isEditing) inputRef.current?.focus();
@@ -296,10 +316,11 @@ const SessionRow = memo(function SessionRow({
         onKeyDown={(e) => {
           if (e.key === "Enter" && !isEditing) onSelect(session.id);
         }}
-        className={`group flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${isActive
-          ? "bg-white/[0.08] text-white/90"
-          : "text-white/35 hover:bg-white/[0.04] hover:text-white/65"
-          }`}
+        className={`group flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
+          isActive
+            ? "bg-white/8 text-white/90"
+            : "text-white/35 hover:bg-white/4 hover:text-white/65"
+        }`}
       >
         <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-60" />
         {isStreaming && (
@@ -320,50 +341,80 @@ const SessionRow = memo(function SessionRow({
               if (e.key === "Escape") onCancelEdit();
             }}
             onBlur={onCommitEdit}
-            className="min-w-0 flex-1 rounded-md border border-white/15 bg-white/[0.06] px-1.5 py-0.5 text-xs text-white/90 outline-none focus:border-white/25"
+            className="min-w-0 flex-1 rounded-md border border-white/15 bg-white/6 px-1.5 py-0.5 text-xs text-white/90 outline-none focus:border-white/25"
           />
         ) : (
-          <span className="min-w-0 flex-1 truncate text-xs">{session.title}</span>
+          <span className="min-w-0 flex-1 truncate text-xs">
+            {session.title}
+          </span>
         )}
-        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 has-[button:focus]:opacity-100">
-          {!isEditing && (
-            <button
-              type="button"
-              title="Rename"
-              onClick={(e) => {
-                e.stopPropagation();
-                onStartEdit(session.id, session.title);
-              }}
-              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-white/25 hover:bg-white/8 hover:text-white/70"
+        {!isEditing ? (
+          <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPopoverOpen((v) => !v);
+                }}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white/35 hover:bg-white/8 hover:text-white/70"
+              >
+                <MoreHorizontal className="h-3.5 w-3.5" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              side="bottom"
+              align="end"
+              className="w-32 border-white/10 bg-[#161616] p-1 text-white/80"
             >
-              <Pencil className="h-3 w-3" />
-            </button>
-          )}
-          {isEditing && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPopoverOpen(false);
+                  onStartEdit(session.id, session.title);
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-white/10"
+              >
+                <Pencil className="h-3 w-3" /> Rename
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPopoverOpen(false);
+                  onDelete(session.id);
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-red-400 hover:bg-red-500/15"
+              >
+                <Trash2 className="h-3 w-3" /> Delete
+              </button>
+            </PopoverContent>
+          </Popover>
+        ) : (
+          <div className="flex items-center gap-1">
             <button
               type="button"
-              title="Save name"
               onClick={(e) => {
                 e.stopPropagation();
                 onCommitEdit();
               }}
-              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-white/25 hover:bg-white/8 hover:text-emerald-400"
+              className="flex h-6 w-6 items-center justify-center rounded-md text-white/50 hover:bg-white/10 hover:text-emerald-400"
             >
               <Check className="h-3 w-3" />
             </button>
-          )}
-          <button
-            type="button"
-            title="Delete chat"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(session.id);
-            }}
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-white/25 hover:bg-red-500/15 hover:text-red-400"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCancelEdit();
+              }}
+              className="flex h-6 w-6 items-center justify-center rounded-md text-white/50 hover:bg-white/10 hover:text-red-400"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
       </div>
     </li>
   );
@@ -425,20 +476,16 @@ function ChatPane({
   const submit = async () => {
     const text = draft.trim();
     if (!text || isStreaming) return;
-
     const userMessage = {
       id: crypto.randomUUID(),
       role: "user",
       content: text,
     };
-
     setDraft("");
     setError(null);
     stickToBottom.current = true;
-
     const nextMessages = [...messages, userMessage];
     onMessagesChange(sessionId, nextMessages, { bumpUpdated: true });
-
     try {
       await onStream(sessionId, nextMessages);
     } catch (err) {
@@ -478,14 +525,16 @@ function ChatPane({
         className="flex-1 overflow-y-auto overscroll-contain scroll-smooth"
       >
         {messages.length === 0 ? (
-          <div className="flex h-full min-h-[200px] flex-col items-center justify-center px-6 text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.06] ring-1 ring-white/[0.06]">
+          <div className="flex h-full min-h-50 flex-col items-center justify-center px-6 text-center">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/6 ring-1 ring-white/6">
               <Zap className="h-5 w-5 text-white/45" />
             </div>
             <p className="text-lg font-medium tracking-tight text-white/85">
               How can I help?
             </p>
-            <p className="mt-1.5 text-xs text-white/30">Llama 3.3 · 70B · Groq</p>
+            <p className="mt-1.5 text-xs text-white/30">
+              Llama 3.3 · 70B · Groq
+            </p>
           </div>
         ) : (
           <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8 sm:px-6">
@@ -511,7 +560,7 @@ function ChatPane({
                         value={userEditDraft}
                         onChange={(e) => setUserEditDraft(e.target.value)}
                         rows={3}
-                        className="w-full resize-none rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm text-white/90 outline-none focus:border-white/25"
+                        className="w-full resize-none rounded-2xl border border-white/15 bg-white/6 px-4 py-3 text-sm text-white/90 outline-none focus:border-white/25"
                       />
                       <div className="flex justify-end gap-2">
                         <button
@@ -539,11 +588,11 @@ function ChatPane({
                       <div
                         className={
                           isUser
-                            ? "max-w-[min(100%,28rem)] rounded-2xl rounded-br-md bg-white/[0.1] px-4 py-3 text-[0.9375rem] leading-relaxed text-white/92 shadow-sm"
+                            ? "max-w-[min(100%,28rem)] rounded-2xl rounded-br-md bg-white/10 px-4 py-3 text-[0.9375rem] leading-relaxed text-white/92 shadow-sm"
                             : "max-w-[min(100%,36rem)] rounded-2xl rounded-bl-md px-4 py-3 text-[0.9375rem] leading-relaxed text-white/78"
                         }
                       >
-                        <p className="whitespace-pre-wrap break-words">
+                        <div className="whitespace-pre-wrap wrap-break-word">
                           <MessageBody
                             content={msg.content}
                             linkClass={
@@ -555,7 +604,7 @@ function ChatPane({
                           {isTyping && (
                             <span className="ml-0.5 inline-block h-[1em] w-0.5 animate-pulse bg-white/40 align-text-bottom" />
                           )}
-                        </p>
+                        </div>
                       </div>
                       {isLastUser && !isStreaming && (
                         <div className="mt-1 flex justify-end opacity-0 transition-opacity group-hover:opacity-100">
@@ -574,14 +623,12 @@ function ChatPane({
                         onRegenerate={
                           isLastAssistant
                             ? async () => {
-                              try {
-                                await onRegenerate(sessionId);
-                              } catch (e) {
-                                setError(
-                                  e.message || "Regenerate failed",
-                                );
+                                try {
+                                  await onRegenerate(sessionId);
+                                } catch (e) {
+                                  setError(e.message || "Regenerate failed");
+                                }
                               }
-                            }
                             : undefined
                         }
                       />
@@ -608,14 +655,14 @@ function ChatPane({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-white/[0.05] bg-[#0c0c0c]/80 px-4 pb-6 pt-4 backdrop-blur-md">
+      <div className="shrink-0 border-t border-white/5 bg-[#0c0c0c]/80 px-4 pb-6 pt-4 backdrop-blur-md">
         <div className="mx-auto w-full max-w-3xl">
           {error && (
             <p className="mb-3 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
               {error}
             </p>
           )}
-          <div className="flex items-center gap-2 rounded-[1.35rem] border border-white/[0.1] bg-[#141414] p-2 pl-4 shadow-[0_8px_32px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.04] transition-[border-color,box-shadow] focus-within:border-white/[0.18] focus-within:ring-white/[0.08]">
+          <div className="flex items-center gap-2 rounded-[1.35rem] border border-white/10 bg-[#141414] p-2 pl-4 shadow-[0_8px_32px_rgba(0,0,0,0.35)] ring-1 ring-white/4 transition-[border-color,box-shadow] focus-within:border-white/18 focus-within:ring-white/8">
             <textarea
               ref={taRef}
               value={draft}
@@ -628,7 +675,7 @@ function ChatPane({
               }}
               placeholder="Message Nothify…"
               rows={1}
-              className="max-h-[168px] min-h-6 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-6 text-white/90 placeholder:text-white/25 focus:outline-none"
+              className="max-h-42 min-h-6 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-6 text-white/90 placeholder:text-white/25 focus:outline-none"
             />
             {isStreaming ? (
               <button
@@ -676,7 +723,6 @@ export default function ChatPage() {
   const onStreamRef = useRef(null);
   const resumeStartedRef = useRef(false);
   const streamAbortRef = useRef(new Map());
-  /** Typewriter only while user stays on this chat from send; off after reload/switch tab */
   const streamLiveRef = useRef(new Map());
   const pendingSnapshotRef = useRef(null);
 
@@ -726,40 +772,43 @@ export default function ChatPage() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, []);
 
-  const applyStreamText = useCallback((pending, text, { clearPending } = {}) => {
-    if (!text) return;
-    setSessions((prev) =>
-      prev.map((s) => {
-        if (s.id !== pending.sessionId) return s;
-        const hasAssistant = s.messages.some((m) => m.id === pending.tempId);
-        const messages = hasAssistant
-          ? s.messages.map((m) => {
-            if (m.id !== pending.tempId) return m;
-            if (clearPending) {
-              const { streamId: _s, ...rest } = m;
-              return { ...rest, content: text };
-            }
-            return { ...m, content: text, streamId: pending.streamId };
-          })
-          : [
-            ...(pending.baseMessages ?? []),
-            {
-              id: pending.tempId,
-              role: "assistant",
-              content: text,
-              streamId: clearPending ? undefined : pending.streamId,
-            },
-          ];
-        return {
-          ...s,
-          messages,
-          title: s.titleEdited ? s.title : getAutoTitle(messages),
-          updatedAt: Date.now(),
-        };
-      }),
-    );
-    if (clearPending) clearPendingStream();
-  }, []);
+  const applyStreamText = useCallback(
+    (pending, text, { clearPending } = {}) => {
+      if (!text) return;
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== pending.sessionId) return s;
+          const hasAssistant = s.messages.some((m) => m.id === pending.tempId);
+          const messages = hasAssistant
+            ? s.messages.map((m) => {
+                if (m.id !== pending.tempId) return m;
+                if (clearPending) {
+                  const { streamId: _s, ...rest } = m;
+                  return { ...rest, content: text };
+                }
+                return { ...m, content: text, streamId: pending.streamId };
+              })
+            : [
+                ...(pending.baseMessages ?? []),
+                {
+                  id: pending.tempId,
+                  role: "assistant",
+                  content: text,
+                  streamId: clearPending ? undefined : pending.streamId,
+                },
+              ];
+          return {
+            ...s,
+            messages,
+            title: s.titleEdited ? s.title : getAutoTitle(messages),
+            updatedAt: Date.now(),
+          };
+        }),
+      );
+      if (clearPending) clearPendingStream();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!hydrated || resumeStartedRef.current) return;
@@ -772,13 +821,11 @@ export default function ChatPage() {
 
     (async () => {
       let snapshotText = pending.incomingText ?? "";
-
       try {
         const res = await fetch(`/api/chat/stream/${pending.streamId}/status`);
         if (res.ok) {
           const snap = await res.json();
           if (snap.text) snapshotText = snap.text;
-
           if (snap.done) {
             applyStreamText(pending, snapshotText, { clearPending: true });
             setStreamingIds((prev) => {
@@ -788,12 +835,9 @@ export default function ChatPage() {
             });
             return;
           }
-
           if (snapshotText) applyStreamText(pending, snapshotText);
         }
-      } catch {
-        /* reconnect below */
-      }
+      } catch {}
 
       onStreamRef.current?.(pending.sessionId, pending.baseMessages ?? [], {
         resume: {
@@ -825,9 +869,7 @@ export default function ChatPage() {
             return next;
           });
         }
-      } catch {
-        /* ignore */
-      }
+      } catch {}
     })();
   }, [activeId, hydrated, applyStreamText]);
 
@@ -843,372 +885,365 @@ export default function ChatPage() {
     );
   }, []);
 
-  const onMessagesChange = useCallback(
-    (sid, msgs, { bumpUpdated } = {}) => {
-      setSessions((prev) =>
-        prev.map((s) => {
-          if (s.id !== sid) return s;
-          const title = s.titleEdited ? s.title : getAutoTitle(msgs);
-          return {
-            ...s,
-            messages: msgs,
-            title,
-            updatedAt: bumpUpdated ? Date.now() : s.updatedAt,
-          };
-        }),
-      );
-    },
-    [],
-  );
+  const onMessagesChange = useCallback((sid, msgs, { bumpUpdated } = {}) => {
+    setSessions((prev) =>
+      prev.map((s) => {
+        if (s.id !== sid) return s;
+        const title = s.titleEdited ? s.title : getAutoTitle(msgs);
+        return {
+          ...s,
+          messages: msgs,
+          title,
+          updatedAt: bumpUpdated ? Date.now() : s.updatedAt,
+        };
+      }),
+    );
+  }, []);
 
-  const onStream = useCallback(async (sessionId, baseMessages, options = {}) => {
-    const resume = options.resume ?? null;
-    const streamId = resume?.streamId ?? crypto.randomUUID();
-    const tempId = resume?.tempId ?? crypto.randomUUID();
-    const isResume = Boolean(resume);
-    const abortController = new AbortController();
-    let aborted = false;
+  const onStream = useCallback(
+    async (sessionId, baseMessages, options = {}) => {
+      const resume = options.resume ?? null;
+      const streamId = resume?.streamId ?? crypto.randomUUID();
+      const tempId = resume?.tempId ?? crypto.randomUUID();
+      const isResume = Boolean(resume);
+      const abortController = new AbortController();
+      let aborted = false;
 
-    let incomingText = resume?.incomingText ?? "";
-    let displayedLen = resume?.displayedLen ?? 0;
-    let streamEnded = resume?.mode === "typewriter-only";
-    let typeTimer = null;
-    let pendingTimer = null;
-    let bgFlushTimer = null;
+      let incomingText = resume?.incomingText ?? "";
+      let displayedLen = resume?.displayedLen ?? 0;
+      let streamEnded = resume?.mode === "typewriter-only";
+      let typeTimer = null;
+      let pendingTimer = null;
+      let bgFlushTimer = null;
 
-    const shouldAnimate = () =>
-      streamLiveRef.current.get(sessionId) === true &&
-      activeIdRef.current === sessionId;
+      const shouldAnimate = () =>
+        streamLiveRef.current.get(sessionId) === true &&
+        activeIdRef.current === sessionId;
 
-    const showFullText = () => {
-      displayedLen = incomingText.length;
-      setAssistantContent(incomingText);
-    };
+      const showFullText = () => {
+        displayedLen = incomingText.length;
+        setAssistantContent(incomingText);
+      };
 
-    const flushDisplay = () => {
-      if (shouldAnimate()) {
-        return;
-      }
-      showFullText();
-    };
+      const flushDisplay = () => {
+        if (shouldAnimate()) return;
+        showFullText();
+      };
 
-    const scheduleFlushDisplay = () => {
-      if (shouldAnimate()) return;
-      if (bgFlushTimer) return;
-      bgFlushTimer = setTimeout(() => {
-        bgFlushTimer = null;
-        flushDisplay();
-      }, 250);
-    };
+      const scheduleFlushDisplay = () => {
+        if (shouldAnimate()) return;
+        if (bgFlushTimer) return;
+        bgFlushTimer = setTimeout(() => {
+          bgFlushTimer = null;
+          flushDisplay();
+        }, 250);
+      };
 
-    const finalizeFull = () => {
-      stopTypewriter();
-      incomingText = incomingText.slice(0, displayedLen) || incomingText;
-      displayedLen = incomingText.length;
-      setSessions((prev) =>
-        prev.map((s) => {
-          if (s.id !== sessionId) return s;
-          const msgs = s.messages.map((m) => {
-            if (m.id !== tempId) return m;
-            const { streamId: _sid, ...rest } = m;
-            return { ...rest, content: incomingText };
-          });
-          return {
-            ...s,
-            messages: msgs,
-            title: s.titleEdited ? s.title : getAutoTitle(msgs),
-            updatedAt: Date.now(),
-          };
-        }),
-      );
-      pendingSnapshotRef.current = null;
-      clearPendingStream();
-    };
-
-    const finalizePartial = () => {
-      const content = incomingText.slice(0, displayedLen) || incomingText;
-      incomingText = content;
-      displayedLen = content.length;
-      setSessions((prev) =>
-        prev.map((s) => {
-          if (s.id !== sessionId) return s;
-          const msgs = s.messages.map((m) =>
-            m.id === tempId ? { ...m, content } : m,
-          );
-          return {
-            ...s,
-            messages: msgs,
-            title: s.titleEdited ? s.title : getAutoTitle(msgs),
-            updatedAt: Date.now(),
-          };
-        }),
-      );
-      clearPendingStream();
-    };
-
-    if (isResume) streamLiveRef.current.set(sessionId, false);
-    else
-      streamLiveRef.current.set(
-        sessionId,
-        activeIdRef.current === sessionId,
-      );
-
-    const syncPending = () => {
-      if (streamEnded && displayedLen >= incomingText.length) {
+      const finalizeFull = () => {
+        stopTypewriter();
+        incomingText = incomingText.slice(0, displayedLen) || incomingText;
+        displayedLen = incomingText.length;
+        setSessions((prev) =>
+          prev.map((s) => {
+            if (s.id !== sessionId) return s;
+            const msgs = s.messages.map((m) => {
+              if (m.id !== tempId) return m;
+              const { streamId: _sid, ...rest } = m;
+              return { ...rest, content: incomingText };
+            });
+            return {
+              ...s,
+              messages: msgs,
+              title: s.titleEdited ? s.title : getAutoTitle(msgs),
+              updatedAt: Date.now(),
+            };
+          }),
+        );
         pendingSnapshotRef.current = null;
         clearPendingStream();
-        return;
-      }
-      const snap = {
-        streamId,
-        sessionId,
-        tempId,
-        baseMessages,
-        incomingText,
-        displayedLen,
-        streamEnded,
       };
-      pendingSnapshotRef.current = snap;
-      savePendingStream(snap);
-    };
 
-    syncPending();
-
-    const schedulePendingSync = () => {
-      if (pendingTimer) return;
-      pendingTimer = setTimeout(() => {
-        pendingTimer = null;
-        syncPending();
-      }, 150);
-    };
-
-    setStreamingIds((prev) => new Set(prev).add(sessionId));
-
-    const initialAssistantContent = incomingText.slice(0, displayedLen);
-
-    if (!isResume) {
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? {
-              ...s,
-              messages: [
-                ...baseMessages,
-                { id: tempId, role: "assistant", content: "", streamId },
-              ],
-              updatedAt: Date.now(),
-            }
-            : s,
-        ),
-      );
-    } else {
-      setSessions((prev) =>
-        prev.map((s) => {
-          if (s.id !== sessionId) return s;
-          const hasAssistant = s.messages.some((m) => m.id === tempId);
-          const messages = hasAssistant
-            ? s.messages.map((m) =>
-              m.id === tempId
-                ? { ...m, content: initialAssistantContent }
-                : m,
-            )
-            : [
-              ...baseMessages,
-              {
-                id: tempId,
-                role: "assistant",
-                content: initialAssistantContent,
-                streamId,
-              },
-            ];
-          return { ...s, messages, updatedAt: Date.now() };
-        }),
-      );
-    }
-
-    const setAssistantContent = (content) => {
-      const apply = () => {
+      const finalizePartial = () => {
+        const content = incomingText.slice(0, displayedLen) || incomingText;
+        incomingText = content;
+        displayedLen = content.length;
         setSessions((prev) =>
-          prev.map((s) =>
-            s.id === sessionId
-              ? {
-                ...s,
-                messages: s.messages.map((m) =>
-                  m.id === tempId ? { ...m, content, streamId } : m,
-                ),
-                updatedAt: shouldAnimate() ? Date.now() : s.updatedAt,
-              }
-              : s,
-          ),
+          prev.map((s) => {
+            if (s.id !== sessionId) return s;
+            const msgs = s.messages.map((m) =>
+              m.id === tempId ? { ...m, content } : m,
+            );
+            return {
+              ...s,
+              messages: msgs,
+              title: s.titleEdited ? s.title : getAutoTitle(msgs),
+              updatedAt: Date.now(),
+            };
+          }),
         );
-        schedulePendingSync();
+        clearPendingStream();
       };
-      if (shouldAnimate()) apply();
-      else startTransition(apply);
-    };
 
-    const stopTypewriter = () => {
-      if (typeTimer) {
-        clearTimeout(typeTimer);
-        typeTimer = null;
-      }
-    };
+      if (isResume) streamLiveRef.current.set(sessionId, false);
+      else
+        streamLiveRef.current.set(sessionId, activeIdRef.current === sessionId);
 
-    streamAbortRef.current.set(sessionId, () => {
-      if (aborted) return;
-      aborted = true;
-      abortController.abort();
-      stopTypewriter();
-      streamEnded = true;
-      finalizePartial();
-    });
-
-    const runTypewriterTick = () => {
-      if (aborted) return;
-
-      if (!shouldAnimate()) {
-        if (displayedLen < incomingText.length) showFullText();
-        if (!streamEnded) {
-          typeTimer = setTimeout(runTypewriterTick, 80);
+      const syncPending = () => {
+        if (streamEnded && displayedLen >= incomingText.length) {
+          pendingSnapshotRef.current = null;
+          clearPendingStream();
           return;
         }
-        typeTimer = null;
-        finalizeFull();
-        return;
-      }
-
-      if (displayedLen < incomingText.length) {
-        displayedLen = Math.min(
-          displayedLen + TYPEWRITER_CHARS_PER_TICK,
-          incomingText.length,
-        );
-        setAssistantContent(incomingText.slice(0, displayedLen));
-        typeTimer = setTimeout(runTypewriterTick, TYPEWRITER_MS);
-        return;
-      }
-
-      if (!streamEnded) {
-        typeTimer = setTimeout(runTypewriterTick, TYPEWRITER_MS);
-        return;
-      }
-
-      typeTimer = null;
-      finalizeFull();
-    };
-
-    const startTypewriter = () => {
-      if (!typeTimer) runTypewriterTick();
-    };
-
-    const waitForTypewriter = () =>
-      new Promise((resolve) => {
-        const check = () => {
-          if (
-            streamEnded &&
-            displayedLen >= incomingText.length &&
-            typeTimer === null
-          ) {
-            resolve();
-            return;
-          }
-          setTimeout(check, 40);
+        const snap = {
+          streamId,
+          sessionId,
+          tempId,
+          baseMessages,
+          incomingText,
+          displayedLen,
+          streamEnded,
         };
-        check();
-      });
+        pendingSnapshotRef.current = snap;
+        savePendingStream(snap);
+      };
 
-    try {
-      if (shouldAnimate()) startTypewriter();
+      syncPending();
 
-      if (resume?.mode !== "typewriter-only") {
-        const isReconnect = resume?.mode === "reconnect";
-        const response = await fetch(
-          isReconnect
-            ? `/api/chat/stream/${streamId}?offset=${incomingText.length}`
-            : "/api/chat",
-          isReconnect
-            ? { method: "GET", signal: abortController.signal }
-            : {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ messages: baseMessages, streamId }),
-              signal: abortController.signal,
-            },
-        );
+      const schedulePendingSync = () => {
+        if (pendingTimer) return;
+        pendingTimer = setTimeout(() => {
+          pendingTimer = null;
+          syncPending();
+        }, 150);
+      };
 
-        if (!response.ok) {
-          if (isReconnect && response.status === 404 && incomingText) {
-            streamEnded = true;
-            syncPending();
-          } else {
-            let message = `Request failed (${response.status})`;
-            try {
-              const body = await response.json();
-              if (body?.error) message = body.error;
-            } catch {
-              /* ignore */
-            }
-            throw new Error(message);
-          }
-        } else {
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
+      setStreamingIds((prev) => new Set(prev).add(sessionId));
 
-          while (!aborted) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            incomingText += decoder.decode(value, { stream: true });
-            scheduleFlushDisplay();
-            schedulePendingSync();
-          }
-          incomingText += decoder.decode();
-          scheduleFlushDisplay();
-        }
+      const initialAssistantContent = incomingText.slice(0, displayedLen);
 
-        streamEnded = true;
-        syncPending();
-      }
-
-      if (!aborted) {
-        if (shouldAnimate()) {
-          await waitForTypewriter();
-        } else {
-          showFullText();
-          finalizeFull();
-        }
-      } else {
-        finalizePartial();
-      }
-    } catch (err) {
-      stopTypewriter();
-      if (aborted || err?.name === "AbortError") {
-        finalizePartial();
-        return;
-      }
       if (!isResume) {
         setSessions((prev) =>
           prev.map((s) =>
             s.id === sessionId
-              ? { ...s, messages: s.messages.filter((m) => m.id !== tempId) }
+              ? {
+                  ...s,
+                  messages: [
+                    ...baseMessages,
+                    { id: tempId, role: "assistant", content: "", streamId },
+                  ],
+                  updatedAt: Date.now(),
+                }
               : s,
           ),
         );
+      } else {
+        setSessions((prev) =>
+          prev.map((s) => {
+            if (s.id !== sessionId) return s;
+            const hasAssistant = s.messages.some((m) => m.id === tempId);
+            const messages = hasAssistant
+              ? s.messages.map((m) =>
+                  m.id === tempId
+                    ? { ...m, content: initialAssistantContent }
+                    : m,
+                )
+              : [
+                  ...baseMessages,
+                  {
+                    id: tempId,
+                    role: "assistant",
+                    content: initialAssistantContent,
+                    streamId,
+                  },
+                ];
+            return { ...s, messages, updatedAt: Date.now() };
+          }),
+        );
       }
-      clearPendingStream();
-      throw err;
-    } finally {
-      if (pendingTimer) clearTimeout(pendingTimer);
-      if (bgFlushTimer) clearTimeout(bgFlushTimer);
-      flushDisplay();
-      stopTypewriter();
-      streamLiveRef.current.delete(sessionId);
-      streamAbortRef.current.delete(sessionId);
-      setStreamingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(sessionId);
-        return next;
+
+      const setAssistantContent = (content) => {
+        const apply = () => {
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === sessionId
+                ? {
+                    ...s,
+                    messages: s.messages.map((m) =>
+                      m.id === tempId ? { ...m, content, streamId } : m,
+                    ),
+                    updatedAt: shouldAnimate() ? Date.now() : s.updatedAt,
+                  }
+                : s,
+            ),
+          );
+          schedulePendingSync();
+        };
+        if (shouldAnimate()) apply();
+        else startTransition(apply);
+      };
+
+      const stopTypewriter = () => {
+        if (typeTimer) {
+          clearTimeout(typeTimer);
+          typeTimer = null;
+        }
+      };
+
+      streamAbortRef.current.set(sessionId, () => {
+        if (aborted) return;
+        aborted = true;
+        abortController.abort();
+        stopTypewriter();
+        streamEnded = true;
+        finalizePartial();
       });
-    }
-  }, []);
+
+      const runTypewriterTick = () => {
+        if (aborted) return;
+
+        if (!shouldAnimate()) {
+          if (displayedLen < incomingText.length) showFullText();
+          if (!streamEnded) {
+            typeTimer = setTimeout(runTypewriterTick, 80);
+            return;
+          }
+          typeTimer = null;
+          finalizeFull();
+          return;
+        }
+
+        if (displayedLen < incomingText.length) {
+          displayedLen = Math.min(
+            displayedLen + TYPEWRITER_CHARS_PER_TICK,
+            incomingText.length,
+          );
+          setAssistantContent(incomingText.slice(0, displayedLen));
+          typeTimer = setTimeout(runTypewriterTick, TYPEWRITER_MS);
+          return;
+        }
+
+        if (!streamEnded) {
+          typeTimer = setTimeout(runTypewriterTick, TYPEWRITER_MS);
+          return;
+        }
+
+        typeTimer = null;
+        finalizeFull();
+      };
+
+      const startTypewriter = () => {
+        if (!typeTimer) runTypewriterTick();
+      };
+
+      const waitForTypewriter = () =>
+        new Promise((resolve) => {
+          const check = () => {
+            if (
+              streamEnded &&
+              displayedLen >= incomingText.length &&
+              typeTimer === null
+            ) {
+              resolve();
+              return;
+            }
+            setTimeout(check, 40);
+          };
+          check();
+        });
+
+      try {
+        if (shouldAnimate()) startTypewriter();
+
+        if (resume?.mode !== "typewriter-only") {
+          const isReconnect = resume?.mode === "reconnect";
+          const response = await fetch(
+            isReconnect
+              ? `/api/chat/stream/${streamId}?offset=${incomingText.length}`
+              : "/api/chat",
+            isReconnect
+              ? { method: "GET", signal: abortController.signal }
+              : {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ messages: baseMessages, streamId }),
+                  signal: abortController.signal,
+                },
+          );
+
+          if (!response.ok) {
+            if (isReconnect && response.status === 404 && incomingText) {
+              streamEnded = true;
+              syncPending();
+            } else {
+              let message = `Request failed (${response.status})`;
+              try {
+                const body = await response.json();
+                if (body?.error) message = body.error;
+              } catch {}
+              throw new Error(message);
+            }
+          } else {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            while (!aborted) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              incomingText += decoder.decode(value, { stream: true });
+              scheduleFlushDisplay();
+              schedulePendingSync();
+            }
+            incomingText += decoder.decode();
+            scheduleFlushDisplay();
+          }
+
+          streamEnded = true;
+          syncPending();
+        }
+
+        if (!aborted) {
+          if (shouldAnimate()) {
+            await waitForTypewriter();
+          } else {
+            showFullText();
+            finalizeFull();
+          }
+        } else {
+          finalizePartial();
+        }
+      } catch (err) {
+        stopTypewriter();
+        if (aborted || err?.name === "AbortError") {
+          finalizePartial();
+          return;
+        }
+        if (!isResume) {
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === sessionId
+                ? { ...s, messages: s.messages.filter((m) => m.id !== tempId) }
+                : s,
+            ),
+          );
+        }
+        clearPendingStream();
+        throw err;
+      } finally {
+        if (pendingTimer) clearTimeout(pendingTimer);
+        if (bgFlushTimer) clearTimeout(bgFlushTimer);
+        flushDisplay();
+        stopTypewriter();
+        streamLiveRef.current.delete(sessionId);
+        streamAbortRef.current.delete(sessionId);
+        setStreamingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(sessionId);
+          return next;
+        });
+      }
+    },
+    [],
+  );
 
   onStreamRef.current = onStream;
 
@@ -1269,10 +1304,13 @@ export default function ChatPage() {
     [onMessagesChange, onStream, stopStream],
   );
 
-  const renameSession = useCallback((sid, title) => {
-    const trimmed = title.trim() || "New chat";
-    updateSession(sid, { title: trimmed, titleEdited: true });
-  }, [updateSession]);
+  const renameSession = useCallback(
+    (sid, title) => {
+      const trimmed = title.trim() || "New chat";
+      updateSession(sid, { title: trimmed, titleEdited: true });
+    },
+    [updateSession],
+  );
 
   const startEdit = (id, title) => {
     setEditingId(id);
@@ -1304,9 +1342,8 @@ export default function ChatPage() {
     setSessions((prev) => {
       const next = prev.filter((s) => s.id !== id);
       if (next.length === 0) {
-        const f = fresh();
-        setActiveId(f.id);
-        return [f];
+        setActiveId(null);
+        return [];
       }
       if (activeIdRef.current === id) setActiveId(next[0].id);
       return next;
@@ -1324,9 +1361,9 @@ export default function ChatPage() {
     (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
   );
 
-  const SidebarContent = () => (
+  const sidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-white/[0.05] px-3 py-3.5">
+      <div className="flex items-center justify-between border-b border-white/5 px-3 py-3.5">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/25">
           History
         </span>
@@ -1334,7 +1371,7 @@ export default function ChatPage() {
           type="button"
           onClick={createChat}
           title="New chat"
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.04] text-white/40 transition hover:border-white/12 hover:bg-white/[0.08] hover:text-white/80"
+          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/6 bg-white/4 text-white/40 transition hover:border-white/12 hover:bg-white/8 hover:text-white/80"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -1372,8 +1409,8 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[#0c0c0c] text-white">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#0a0a0a] md:flex">
-        {SidebarContent()}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-white/6 bg-[#0a0a0a] md:flex">
+        {sidebarContent}
       </aside>
 
       {sidebarOpen && (
@@ -1383,7 +1420,7 @@ export default function ChatPage() {
             onClick={() => setSidebarOpen(false)}
             aria-hidden
           />
-          <aside className="relative z-10 flex w-[min(18rem,85vw)] flex-col border-r border-white/[0.06] bg-[#0a0a0a] shadow-2xl">
+          <aside className="relative z-10 flex w-[min(18rem,85vw)] flex-col border-r border-white/6 bg-[#0a0a0a] shadow-2xl">
             <div className="flex justify-end px-3 pt-3">
               <button
                 type="button"
@@ -1393,34 +1430,38 @@ export default function ChatPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {SidebarContent()}
+            {sidebarContent}
           </aside>
         </div>
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/[0.06] px-4">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/6 px-4">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/35 transition hover:bg-white/[0.06] hover:text-white/70 md:hidden"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/35 transition hover:bg-white/6 hover:text-white/70 md:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-white/85">
-              {active?.title === "New chat"
-                ? "New conversation"
-                : active?.title}
+              {active
+                ? active.title === "New chat"
+                  ? "New conversation"
+                  : active.title
+                : "No conversation"}
             </p>
             <p className="truncate text-[11px] text-white/30">
-              Llama 3.3 70B · Groq
-              {streamingIds.has(activeId) ? " · responding…" : ""}
+              {active
+                ? "Llama 3.3 70B · Groq" +
+                  (streamingIds.has(activeId) ? " · responding…" : "")
+                : "Start a new chat"}
             </p>
           </div>
         </header>
 
-        {active && (
+        {active ? (
           <ChatPane
             key={active.id}
             sessionId={active.id}
@@ -1433,6 +1474,24 @@ export default function ChatPage() {
             onEditUser={editUserMessage}
             onFeedback={setFeedback}
           />
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/6 ring-1 ring-white/6">
+              <Zap className="h-5 w-5 text-white/45" />
+            </div>
+            <p className="text-lg font-medium tracking-tight text-white/85">
+              No conversations yet
+            </p>
+            <p className="mt-1.5 text-xs text-white/30">
+              Create a new chat to get started
+            </p>
+            <button
+              onClick={createChat}
+              className="mt-6 flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-white/90"
+            >
+              <Plus className="h-4 w-4" /> New chat
+            </button>
+          </div>
         )}
       </main>
 
