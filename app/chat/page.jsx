@@ -39,6 +39,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
@@ -50,6 +57,17 @@ const STORAGE_PENDING = "nothify_pending_stream";
 const PENDING_MAX_AGE_MS = 15 * 60 * 1000;
 const TYPEWRITER_MS = 16;
 const TYPEWRITER_CHARS_PER_TICK = 4;
+const STORAGE_SELECTED_MODEL = "nothify_selected_model";
+const MAX_INPUT_LENGTH = 4000;
+
+const AVAILABLE_MODELS = [
+  { id: "groq/compound", label: "Groq Compound" },
+  { id: "groq/compound-mini", label: "Groq Compound Mini" },
+  {
+    id: "meta-llama/llama-4-scout-17b-16e-instruct",
+    label: "Llama 4 Scout 17B (Long Context)",
+  },
+];
 
 const loadSessions = () => {
   if (typeof window === "undefined") return null;
@@ -81,6 +99,12 @@ const persist = (sessions, activeId) => {
   try {
     localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(sessions));
     if (activeId) localStorage.setItem(STORAGE_ACTIVE, activeId);
+  } catch {}
+};
+
+const persistSelectedModel = (model) => {
+  try {
+    localStorage.setItem(STORAGE_SELECTED_MODEL, model);
   } catch {}
 };
 
@@ -161,13 +185,47 @@ const getAutoTitle = (msgs) => {
   return t.length > 36 ? t.slice(0, 36) + "…" : t || "New chat";
 };
 
-function MessageBody({ content, linkClass }) {
-  if (!content) return null;
+function ModelSelect({ selectedModel, onModelChange, rateLimitedModels }) {
+  return (
+    <Select value={selectedModel} onValueChange={onModelChange}>
+      <SelectTrigger className="h-7 w-auto gap-1 border-0 bg-white/6 px-2 text-xs text-white/60 hover:bg-white/10">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="border-white/10 bg-[#161616] text-white/80">
+        {AVAILABLE_MODELS.map((m) => (
+          <SelectItem
+            key={m.id}
+            value={m.id}
+            disabled={rateLimitedModels.has(m.id)}
+            className="text-xs data-disabled:text-white/20 data-disabled:line-through"
+          >
+            {m.label}
+            {rateLimitedModels.has(m.id) ? " (rate limited)" : ""}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function MessageBody({ content, linkClass, showCursor }) {
+  if (!content && !showCursor) return null;
+  const displayContent = showCursor ? (content ?? "") + "▍" : content;
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       rehypePlugins={[rehypeHighlight]}
       components={{
+        p: ({ children }) => (
+          <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>
+        ),
+        ul: ({ children }) => (
+          <ul className="mb-2 list-disc pl-5 last:mb-0">{children}</ul>
+        ),
+        ol: ({ children }) => (
+          <ol className="mb-2 list-decimal pl-5 last:mb-0">{children}</ol>
+        ),
+        li: ({ children }) => <li className="mb-0.5">{children}</li>,
         a: ({ href, children }) => (
           <a
             href={href}
@@ -201,7 +259,7 @@ function MessageBody({ content, linkClass }) {
         },
       }}
     >
-      {content}
+      {displayContent}
     </ReactMarkdown>
   );
 }
@@ -424,12 +482,15 @@ function ChatPane({
   sessionId,
   messages,
   isStreaming,
+  selectedModel,
   onMessagesChange,
   onStream,
   onStop,
   onRegenerate,
   onEditUser,
   onFeedback,
+  onModelChange,
+  rateLimitedModels,
 }) {
   const endRef = useRef(null);
   const scrollRef = useRef(null);
@@ -487,7 +548,7 @@ function ChatPane({
     const nextMessages = [...messages, userMessage];
     onMessagesChange(sessionId, nextMessages, { bumpUpdated: true });
     try {
-      await onStream(sessionId, nextMessages);
+      await onStream(sessionId, nextMessages, selectedModel);
     } catch (err) {
       setError(err.message || "Failed to get response");
     }
@@ -512,7 +573,7 @@ function ChatPane({
     setUserEditDraft("");
     setError(null);
     try {
-      await onEditUser(sessionId, editingUserId, text);
+      await onEditUser(sessionId, editingUserId, text, selectedModel);
     } catch (err) {
       setError(err.message || "Failed to send");
     }
@@ -533,7 +594,8 @@ function ChatPane({
               How can I help?
             </p>
             <p className="mt-1.5 text-xs text-white/30">
-              Llama 3.3 · 70B · Groq
+              {AVAILABLE_MODELS.find((m) => m.id === selectedModel)?.label ||
+                selectedModel}
             </p>
           </div>
         ) : (
@@ -592,7 +654,7 @@ function ChatPane({
                             : "max-w-[min(100%,36rem)] rounded-2xl rounded-bl-md px-4 py-3 text-[0.9375rem] leading-relaxed text-white/78"
                         }
                       >
-                        <div className="whitespace-pre-wrap wrap-break-word">
+                        <div className="wrap-break-word">
                           <MessageBody
                             content={msg.content}
                             linkClass={
@@ -600,10 +662,8 @@ function ChatPane({
                                 ? "text-sky-200 underline underline-offset-2 hover:text-white"
                                 : "text-sky-400 underline underline-offset-2 hover:text-sky-300"
                             }
+                            showCursor={isTyping}
                           />
-                          {isTyping && (
-                            <span className="ml-0.5 inline-block h-[1em] w-0.5 animate-pulse bg-white/40 align-text-bottom" />
-                          )}
                         </div>
                       </div>
                       {isLastUser && !isStreaming && (
@@ -624,7 +684,7 @@ function ChatPane({
                           isLastAssistant
                             ? async () => {
                                 try {
-                                  await onRegenerate(sessionId);
+                                  await onRegenerate(sessionId, selectedModel);
                                 } catch (e) {
                                   setError(e.message || "Regenerate failed");
                                 }
@@ -666,7 +726,10 @@ function ChatPane({
             <textarea
               ref={taRef}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                if (e.target.value.length <= MAX_INPUT_LENGTH)
+                  setDraft(e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -675,6 +738,7 @@ function ChatPane({
               }}
               placeholder="Message Nothify…"
               rows={1}
+              maxLength={MAX_INPUT_LENGTH}
               className="max-h-42 min-h-6 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-6 text-white/90 placeholder:text-white/25 focus:outline-none"
             />
             {isStreaming ? (
@@ -698,11 +762,23 @@ function ChatPane({
               </button>
             )}
           </div>
-          <p className="mt-2.5 text-center text-[11px] text-white/20">
-            {isStreaming
-              ? "Stop to keep the text shown so far"
-              : "Enter to send · Shift+Enter for new line"}
-          </p>
+          <div className="mt-2.5 flex items-center justify-between text-[11px] text-white/20">
+            <span>
+              {isStreaming
+                ? "Stop to keep the text shown so far"
+                : "Enter to send · Shift+Enter for new line"}
+            </span>
+            <span>
+              {draft.length}/{MAX_INPUT_LENGTH}
+            </span>
+          </div>
+          <div className="mt-1 md:hidden">
+            <ModelSelect
+              selectedModel={selectedModel}
+              onModelChange={onModelChange}
+              rateLimitedModels={rateLimitedModels}
+            />
+          </div>
         </div>
       </div>
     </>
@@ -718,6 +794,14 @@ export default function ChatPage() {
   const [draftTitle, setDraftTitle] = useState("");
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [hydrated, setHydrated] = useState(false);
+  const [selectedModel, setSelectedModel] = useState(() => {
+    if (typeof window === "undefined") return AVAILABLE_MODELS[0].id;
+    return (
+      localStorage.getItem(STORAGE_SELECTED_MODEL) || AVAILABLE_MODELS[0].id
+    );
+  });
+  const [rateLimitedModels, setRateLimitedModels] = useState(() => new Set());
+
   const sessionsRef = useRef(sessions);
   const activeIdRef = useRef(activeId);
   const onStreamRef = useRef(null);
@@ -728,6 +812,15 @@ export default function ChatPage() {
 
   sessionsRef.current = sessions;
   activeIdRef.current = activeId;
+
+  const updateSelectedModel = useCallback((model) => {
+    setSelectedModel(model);
+    persistSelectedModel(model);
+  }, []);
+
+  const addRateLimitedModel = useCallback((modelId) => {
+    setRateLimitedModels((prev) => new Set(prev).add(modelId));
+  }, []);
 
   useEffect(() => {
     for (const sid of streamingIds) {
@@ -846,9 +939,10 @@ export default function ChatPage() {
           incomingText: snapshotText,
           displayedLen: snapshotText.length,
         },
+        model: selectedModel,
       });
     })();
-  }, [hydrated, applyStreamText]);
+  }, [hydrated, applyStreamText, selectedModel]);
 
   useEffect(() => {
     if (!hydrated || !activeId) return;
@@ -901,7 +995,8 @@ export default function ChatPage() {
   }, []);
 
   const onStream = useCallback(
-    async (sessionId, baseMessages, options = {}) => {
+    async (sessionId, baseMessages, modelParam, options = {}) => {
+      const model = modelParam || selectedModel;
       const resume = options.resume ?? null;
       const streamId = resume?.streamId ?? crypto.randomUUID();
       const tempId = resume?.tempId ?? crypto.randomUUID();
@@ -931,11 +1026,10 @@ export default function ChatPage() {
       };
 
       const scheduleFlushDisplay = () => {
-        if (shouldAnimate()) return;
         if (bgFlushTimer) return;
         bgFlushTimer = setTimeout(() => {
           bgFlushTimer = null;
-          flushDisplay();
+          if (!shouldAnimate()) flushDisplay();
         }, 250);
       };
 
@@ -1165,7 +1259,11 @@ export default function ChatPage() {
               : {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ messages: baseMessages, streamId }),
+                  body: JSON.stringify({
+                    messages: baseMessages,
+                    streamId,
+                    model,
+                  }),
                   signal: abortController.signal,
                 },
           );
@@ -1217,24 +1315,52 @@ export default function ChatPage() {
           finalizePartial();
           return;
         }
-        if (!isResume) {
-          setSessions((prev) =>
-            prev.map((s) =>
-              s.id === sessionId
-                ? { ...s, messages: s.messages.filter((m) => m.id !== tempId) }
-                : s,
-            ),
+        const message = err?.message || "";
+        if (message.startsWith("RATE_LIMIT:")) {
+          const limitedModel = message.split(":")[1];
+          addRateLimitedModel(limitedModel);
+          const available = AVAILABLE_MODELS.filter(
+            (m) => !rateLimitedModels.has(m.id) && m.id !== limitedModel,
           );
+          if (available.length > 0) {
+            const nextModel = available[0].id;
+            updateSelectedModel(nextModel);
+            try {
+              await onStream(sessionId, baseMessages, nextModel);
+            } catch (retryErr) {
+              if (retryErr?.message?.startsWith("RATE_LIMIT:")) {
+                addRateLimitedModel(retryErr.message.split(":")[1]);
+              }
+              throw retryErr;
+            }
+          } else {
+            throw new Error(
+              "All models are currently rate limited. Please try again later.",
+            );
+          }
+        } else {
+          if (!isResume) {
+            setSessions((prev) =>
+              prev.map((s) =>
+                s.id === sessionId
+                  ? {
+                      ...s,
+                      messages: s.messages.filter((m) => m.id !== tempId),
+                    }
+                  : s,
+              ),
+            );
+          }
+          clearPendingStream();
+          throw err;
         }
-        clearPendingStream();
-        throw err;
       } finally {
         if (pendingTimer) clearTimeout(pendingTimer);
         if (bgFlushTimer) clearTimeout(bgFlushTimer);
-        flushDisplay();
         stopTypewriter();
         streamLiveRef.current.delete(sessionId);
         streamAbortRef.current.delete(sessionId);
+        flushDisplay();
         setStreamingIds((prev) => {
           const next = new Set(prev);
           next.delete(sessionId);
@@ -1242,7 +1368,12 @@ export default function ChatPage() {
         });
       }
     },
-    [],
+    [
+      selectedModel,
+      addRateLimitedModel,
+      updateSelectedModel,
+      rateLimitedModels,
+    ],
   );
 
   onStreamRef.current = onStream;
@@ -1268,7 +1399,8 @@ export default function ChatPage() {
   }, []);
 
   const regenerate = useCallback(
-    async (sessionId) => {
+    async (sessionId, modelParam) => {
+      const model = modelParam || selectedModel;
       const session = sessionsRef.current.find((s) => s.id === sessionId);
       if (!session?.messages.length) return;
       const msgs = session.messages;
@@ -1279,16 +1411,17 @@ export default function ChatPage() {
       stopStream(sessionId);
       onMessagesChange(sessionId, base);
       try {
-        await onStream(sessionId, base);
+        await onStream(sessionId, base, model);
       } catch (err) {
         if (err?.name !== "AbortError") throw err;
       }
     },
-    [onMessagesChange, onStream, stopStream],
+    [onMessagesChange, onStream, stopStream, selectedModel],
   );
 
   const editUserMessage = useCallback(
-    async (sessionId, msgId, newContent) => {
+    async (sessionId, msgId, newContent, modelParam) => {
+      const model = modelParam || selectedModel;
       const session = sessionsRef.current.find((s) => s.id === sessionId);
       if (!session) return;
       const idx = session.messages.findIndex((m) => m.id === msgId);
@@ -1299,9 +1432,9 @@ export default function ChatPage() {
       ];
       stopStream(sessionId);
       onMessagesChange(sessionId, base, { bumpUpdated: true });
-      await onStream(sessionId, base);
+      await onStream(sessionId, base, model);
     },
-    [onMessagesChange, onStream, stopStream],
+    [onMessagesChange, onStream, stopStream, selectedModel],
   );
 
   const renameSession = useCallback(
@@ -1454,11 +1587,21 @@ export default function ChatPage() {
             </p>
             <p className="truncate text-[11px] text-white/30">
               {active
-                ? "Llama 3.3 70B · Groq" +
+                ? (AVAILABLE_MODELS.find((m) => m.id === selectedModel)
+                    ?.label || selectedModel) +
                   (streamingIds.has(activeId) ? " · responding…" : "")
                 : "Start a new chat"}
             </p>
           </div>
+          {active && (
+            <div className="hidden md:block">
+              <ModelSelect
+                selectedModel={selectedModel}
+                onModelChange={updateSelectedModel}
+                rateLimitedModels={rateLimitedModels}
+              />
+            </div>
+          )}
         </header>
 
         {active ? (
@@ -1467,12 +1610,15 @@ export default function ChatPage() {
             sessionId={active.id}
             messages={active.messages}
             isStreaming={streamingIds.has(active.id)}
+            selectedModel={selectedModel}
             onMessagesChange={onMessagesChange}
             onStream={onStream}
             onStop={stopStream}
             onRegenerate={regenerate}
             onEditUser={editUserMessage}
             onFeedback={setFeedback}
+            onModelChange={updateSelectedModel}
+            rateLimitedModels={rateLimitedModels}
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-6 text-center">

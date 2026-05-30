@@ -12,21 +12,28 @@ import { enrichMessagesWithUrls } from "@/lib/fetch-url-context";
 
 const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
 
-async function runLLMStream(streamId, messages) {
+async function runLLMStream(streamId, messages, model) {
   try {
     const modelMessages = await enrichMessagesWithUrls(messages);
     const result = streamText({
-      model: groq("llama-3.3-70b-versatile"),
+      model: groq(model),
       messages: modelMessages,
       temperature: 0.7,
       maxOutputTokens: 8192,
+      maxRetries: 0,
     });
     for await (const chunk of result.textStream) {
       await appendToStream(streamId, chunk);
     }
     await completeStream(streamId);
   } catch (err) {
-    await failStream(streamId, err.message || "Stream failed");
+    const message = err?.message || "Stream failed";
+    const status = err?.statusCode || err?.response?.status;
+    if (status === 429) {
+      await failStream(streamId, `RATE_LIMIT:${model}`);
+    } else {
+      await failStream(streamId, message);
+    }
   }
 }
 
@@ -34,11 +41,12 @@ export async function POST(req) {
   let streamId;
   try {
     const body = await req.json();
-    const { messages, streamId: clientStreamId } = body;
+    const { messages, streamId: clientStreamId, model } = body;
     streamId = clientStreamId || crypto.randomUUID();
+    const selectedModel = model || "llama-3.3-70b-versatile";
 
     await initStream(streamId);
-    void runLLMStream(streamId, messages);
+    void runLLMStream(streamId, messages, selectedModel);
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -77,10 +85,7 @@ export async function POST(req) {
       await failStream(streamId, error.message || "Internal server error");
     return new Response(
       JSON.stringify({ error: error.message || "Internal server error" }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      },
+      { status: 500, headers: { "Content-Type": "application/json" } },
     );
   }
 }
