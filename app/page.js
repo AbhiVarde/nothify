@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { authService } from "@/lib/auth";
 import { RepoDetector } from "@/lib/repo-detector";
 import { templates } from "@/templates/404";
@@ -15,6 +16,7 @@ import {
   Heart,
   LogOut,
   User,
+  WandSparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -48,6 +50,7 @@ import { PrivateAuthDialog } from "@/components/dialogs/PrivateAuthDialog";
 import { PRConfirmDialog } from "@/components/dialogs/PRConfirmDialog";
 
 export default function Home() {
+  const router = useRouter();
   const [url, setUrl] = useState("");
   const [isValid, setIsValid] = useState(false);
   const [repoStatus, setRepoStatus] = useState(null);
@@ -960,6 +963,7 @@ export default function Home() {
                 "Public & Private Repos",
                 "Auto PR Creation",
                 "Fork Support",
+                "Multi-Model AI",
               ].map((item) => (
                 <span
                   key={item}
@@ -1328,6 +1332,14 @@ export default function Home() {
           <span className="hidden sm:inline">Coffee</span>
           <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
         </a>
+        <button
+          onClick={() => router.push("/chat")}
+          className="group flex items-center gap-1 transition-colors hover:text-foreground bg-transparent border-0 cursor-pointer"
+        >
+          <WandSparkles className="h-4 w-4" />
+          <span className="hidden sm:inline">Ask AI</span>
+          <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
+        </button>
         <ThemeToggle />
       </div>
     </div>

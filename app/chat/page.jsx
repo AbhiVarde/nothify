@@ -50,6 +50,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/atom-one-dark.css";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const STORAGE_SESSIONS = "nothify_v3_sessions";
 const STORAGE_ACTIVE = "nothify_v3_active";
@@ -188,16 +189,16 @@ const getAutoTitle = (msgs) => {
 function ModelSelect({ selectedModel, onModelChange, rateLimitedModels }) {
   return (
     <Select value={selectedModel} onValueChange={onModelChange}>
-      <SelectTrigger className="h-7 w-auto gap-1 border-0 bg-white/6 px-2 text-xs text-white/60 hover:bg-white/10">
+      <SelectTrigger className="h-7 w-auto gap-1 border-0 bg-neutral-200/60 dark:bg-white/6 px-2 text-xs text-neutral-600 dark:text-white/60 hover:bg-neutral-300/60 dark:hover:bg-white/10">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className="border-white/10 bg-[#161616] text-white/80">
+      <SelectContent className="border-neutral-200 dark:border-white/10 bg-white dark:bg-[#161616] text-neutral-900 dark:text-white/80">
         {AVAILABLE_MODELS.map((m) => (
           <SelectItem
             key={m.id}
             value={m.id}
             disabled={rateLimitedModels.has(m.id)}
-            className="text-xs data-disabled:text-white/20 data-disabled:line-through"
+            className="text-xs data-disabled:text-neutral-400 dark:data-disabled:text-white/20 data-disabled:line-through"
           >
             {m.label}
             {rateLimitedModels.has(m.id) ? " (rate limited)" : ""}
@@ -233,7 +234,7 @@ function MessageBody({ content, linkClass, showCursor }) {
             rel="noopener noreferrer"
             className={
               linkClass ||
-              "text-sky-400 underline underline-offset-2 hover:text-sky-300"
+              "text-sky-600 dark:text-sky-400 underline underline-offset-2 hover:text-sky-700 dark:hover:text-sky-300"
             }
           >
             {children}
@@ -244,7 +245,7 @@ function MessageBody({ content, linkClass, showCursor }) {
           if (isInline) {
             return (
               <code
-                className="rounded bg-white/10 px-1 py-0.5 text-sm"
+                className="rounded bg-neutral-200 dark:bg-white/10 px-1 py-0.5 text-sm text-neutral-800 dark:text-neutral-200"
                 {...props}
               >
                 {children}
@@ -272,8 +273,8 @@ function ActionBtn({ title, onClick, active, children }) {
       onClick={onClick}
       className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${
         active
-          ? "bg-white/12 text-white/80"
-          : "text-white/35 hover:bg-white/8 hover:text-white/70"
+          ? "bg-neutral-300 dark:bg-white/12 text-neutral-900 dark:text-white/80"
+          : "text-neutral-500 dark:text-white/35 hover:bg-neutral-200 dark:hover:bg-white/8 hover:text-neutral-700 dark:hover:text-white/70"
       }`}
     >
       {children}
@@ -308,7 +309,7 @@ function CopyBtn({ text }) {
       onClick={copy}
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-emerald-400/90" />
+        <Check className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400/90" />
       ) : (
         <Copy className="h-3.5 w-3.5" />
       )}
@@ -376,14 +377,14 @@ const SessionRow = memo(function SessionRow({
         }}
         className={`group flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
           isActive
-            ? "bg-white/8 text-white/90"
-            : "text-white/35 hover:bg-white/4 hover:text-white/65"
+            ? "bg-neutral-200 dark:bg-white/8 text-neutral-900 dark:text-white/90"
+            : "text-neutral-500 dark:text-white/35 hover:bg-neutral-100 dark:hover:bg-white/4 hover:text-neutral-700 dark:hover:text-white/65"
         }`}
       >
         <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-60" />
         {isStreaming && (
           <span
-            className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-sky-400/80"
+            className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-sky-500 dark:bg-sky-400/80"
             title="Still generating"
           />
         )}
@@ -399,7 +400,7 @@ const SessionRow = memo(function SessionRow({
               if (e.key === "Escape") onCancelEdit();
             }}
             onBlur={onCommitEdit}
-            className="min-w-0 flex-1 rounded-md border border-white/15 bg-white/6 px-1.5 py-0.5 text-xs text-white/90 outline-none focus:border-white/25"
+            className="min-w-0 flex-1 rounded-md border border-neutral-300 dark:border-white/15 bg-white dark:bg-white/6 px-1.5 py-0.5 text-xs text-neutral-900 dark:text-white/90 outline-none focus:border-neutral-500 dark:focus:border-white/25"
           />
         ) : (
           <span className="min-w-0 flex-1 truncate text-xs">
@@ -415,7 +416,7 @@ const SessionRow = memo(function SessionRow({
                   e.stopPropagation();
                   setPopoverOpen((v) => !v);
                 }}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white/35 hover:bg-white/8 hover:text-white/70"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 dark:text-white/35 hover:bg-neutral-200 dark:hover:bg-white/8 hover:text-neutral-700 dark:hover:text-white/70"
               >
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
@@ -423,7 +424,7 @@ const SessionRow = memo(function SessionRow({
             <PopoverContent
               side="bottom"
               align="end"
-              className="w-32 border-white/10 bg-[#161616] p-1 text-white/80"
+              className="w-32 border-neutral-200 dark:border-white/10 bg-white dark:bg-[#161616] p-1 text-neutral-900 dark:text-white/80"
             >
               <button
                 type="button"
@@ -432,7 +433,7 @@ const SessionRow = memo(function SessionRow({
                   setPopoverOpen(false);
                   onStartEdit(session.id, session.title);
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-white/10"
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-white/10"
               >
                 <Pencil className="h-3 w-3" /> Rename
               </button>
@@ -443,7 +444,7 @@ const SessionRow = memo(function SessionRow({
                   setPopoverOpen(false);
                   onDelete(session.id);
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-red-400 hover:bg-red-500/15"
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15"
               >
                 <Trash2 className="h-3 w-3" /> Delete
               </button>
@@ -457,7 +458,7 @@ const SessionRow = memo(function SessionRow({
                 e.stopPropagation();
                 onCommitEdit();
               }}
-              className="flex h-6 w-6 items-center justify-center rounded-md text-white/50 hover:bg-white/10 hover:text-emerald-400"
+              className="flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-emerald-600 dark:hover:text-emerald-400"
             >
               <Check className="h-3 w-3" />
             </button>
@@ -467,7 +468,7 @@ const SessionRow = memo(function SessionRow({
                 e.stopPropagation();
                 onCancelEdit();
               }}
-              className="flex h-6 w-6 items-center justify-center rounded-md text-white/50 hover:bg-white/10 hover:text-red-400"
+              className="flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-red-600 dark:hover:text-red-400"
             >
               <X className="h-3 w-3" />
             </button>
@@ -587,13 +588,13 @@ function ChatPane({
       >
         {messages.length === 0 ? (
           <div className="flex h-full min-h-50 flex-col items-center justify-center px-6 text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/6 ring-1 ring-white/6">
-              <Zap className="h-5 w-5 text-white/45" />
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-neutral-200 dark:bg-white/6 ring-1 ring-neutral-300 dark:ring-white/6">
+              <Zap className="h-5 w-5 text-neutral-500 dark:text-white/45" />
             </div>
-            <p className="text-lg font-medium tracking-tight text-white/85">
+            <p className="text-lg font-medium tracking-tight text-neutral-800 dark:text-white/85">
               How can I help?
             </p>
-            <p className="mt-1.5 text-xs text-white/30">
+            <p className="mt-1.5 text-xs text-neutral-500 dark:text-white/30">
               {AVAILABLE_MODELS.find((m) => m.id === selectedModel)?.label ||
                 selectedModel}
             </p>
@@ -622,7 +623,7 @@ function ChatPane({
                         value={userEditDraft}
                         onChange={(e) => setUserEditDraft(e.target.value)}
                         rows={3}
-                        className="w-full resize-none rounded-2xl border border-white/15 bg-white/6 px-4 py-3 text-sm text-white/90 outline-none focus:border-white/25"
+                        className="w-full resize-none rounded-2xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-white/6 px-4 py-3 text-sm text-neutral-900 dark:text-white/90 outline-none focus:border-neutral-500 dark:focus:border-white/25"
                       />
                       <div className="flex justify-end gap-2">
                         <button
@@ -631,7 +632,7 @@ function ChatPane({
                             setEditingUserId(null);
                             setUserEditDraft("");
                           }}
-                          className="cursor-pointer rounded-lg px-3 py-1.5 text-xs text-white/50 hover:bg-white/8"
+                          className="cursor-pointer rounded-lg px-3 py-1.5 text-xs text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/8"
                         >
                           Cancel
                         </button>
@@ -639,7 +640,7 @@ function ChatPane({
                           type="button"
                           onClick={commitEditUser}
                           disabled={!userEditDraft.trim()}
-                          className="cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-black disabled:opacity-30"
+                          className="cursor-pointer rounded-lg bg-neutral-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-black disabled:opacity-30"
                         >
                           Save & resend
                         </button>
@@ -650,8 +651,8 @@ function ChatPane({
                       <div
                         className={
                           isUser
-                            ? "max-w-[min(100%,28rem)] rounded-2xl rounded-br-md bg-white/10 px-4 py-3 text-[0.9375rem] leading-relaxed text-white/92 shadow-sm"
-                            : "max-w-[min(100%,36rem)] rounded-2xl rounded-bl-md px-4 py-3 text-[0.9375rem] leading-relaxed text-white/78"
+                            ? "max-w-[min(100%,28rem)] rounded-2xl rounded-br-md bg-neutral-200 dark:bg-white/10 px-4 py-3 text-[0.9375rem] leading-relaxed text-neutral-900 dark:text-white/92 shadow-sm"
+                            : "max-w-[min(100%,36rem)] rounded-2xl rounded-bl-md px-4 py-3 text-[0.9375rem] leading-relaxed text-neutral-800 dark:text-white/78"
                         }
                       >
                         <div className="wrap-break-word">
@@ -659,8 +660,8 @@ function ChatPane({
                             content={msg.content}
                             linkClass={
                               isUser
-                                ? "text-sky-200 underline underline-offset-2 hover:text-white"
-                                : "text-sky-400 underline underline-offset-2 hover:text-sky-300"
+                                ? "text-sky-600 dark:text-sky-200 underline underline-offset-2 hover:text-sky-700 dark:hover:text-white"
+                                : "text-sky-600 dark:text-sky-400 underline underline-offset-2 hover:text-sky-700 dark:hover:text-sky-300"
                             }
                             showCursor={isTyping}
                           />
@@ -703,7 +704,7 @@ function ChatPane({
                   {[0, 150, 300].map((d) => (
                     <span
                       key={d}
-                      className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/25"
+                      className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-400 dark:bg-white/25"
                       style={{ animationDelay: `${d}ms` }}
                     />
                   ))}
@@ -715,14 +716,14 @@ function ChatPane({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-white/5 bg-[#0c0c0c]/80 px-4 pb-6 pt-4 backdrop-blur-md">
+      <div className="shrink-0 border-t border-neutral-200 dark:border-white/5 bg-neutral-50/80 dark:bg-neutral-950/80 px-4 pb-6 pt-4 backdrop-blur-md">
         <div className="mx-auto w-full max-w-3xl">
           {error && (
-            <p className="mb-3 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <p className="mb-3 rounded-xl border border-red-300 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
               {error}
             </p>
           )}
-          <div className="flex items-center gap-2 rounded-[1.35rem] border border-white/10 bg-[#141414] p-2 pl-4 shadow-[0_8px_32px_rgba(0,0,0,0.35)] ring-1 ring-white/4 transition-[border-color,box-shadow] focus-within:border-white/18 focus-within:ring-white/8">
+          <div className="flex items-center gap-2 rounded-[1.35rem] border border-neutral-300 dark:border-white/10 bg-white dark:bg-neutral-900 p-2 pl-4 shadow-sm dark:shadow-[0_8px_32px_rgba(0,0,0,0.35)] ring-1 ring-neutral-200 dark:ring-white/4 transition-[border-color,box-shadow] focus-within:border-neutral-500 dark:focus-within:border-white/18 focus-within:ring-neutral-400 dark:focus-within:ring-white/8">
             <textarea
               ref={taRef}
               value={draft}
@@ -739,14 +740,14 @@ function ChatPane({
               placeholder="Message Nothify…"
               rows={1}
               maxLength={MAX_INPUT_LENGTH}
-              className="max-h-42 min-h-6 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-6 text-white/90 placeholder:text-white/25 focus:outline-none"
+              className="max-h-42 min-h-6 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-6 text-neutral-900 dark:text-white/90 placeholder:text-neutral-400 dark:placeholder:text-white/25 focus:outline-none"
             />
             {isStreaming ? (
               <button
                 type="button"
                 onClick={() => onStop(sessionId)}
                 aria-label="Stop generating"
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-white/15 text-white ring-1 ring-white/20 transition hover:bg-white/25"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-neutral-300 dark:bg-white/15 text-neutral-900 dark:text-white ring-1 ring-neutral-400 dark:ring-white/20 transition hover:bg-neutral-400 dark:hover:bg-white/25"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
               </button>
@@ -756,13 +757,13 @@ function ChatPane({
                 onClick={submit}
                 disabled={!draft.trim()}
                 aria-label="Send message"
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-white text-[#0c0c0c] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-25"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 transition hover:bg-neutral-800 dark:hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-25"
               >
                 <Send className="h-4 w-4" />
               </button>
             )}
           </div>
-          <div className="mt-2.5 flex items-center justify-between text-[11px] text-white/20">
+          <div className="mt-2.5 flex items-center justify-between text-[11px] text-neutral-500 dark:text-white/20">
             <span>
               {isStreaming
                 ? "Stop to keep the text shown so far"
@@ -1496,15 +1497,15 @@ export default function ChatPage() {
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-white/5 px-3 py-3.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/25">
+      <div className="flex items-center justify-between border-b border-neutral-200 dark:border-white/5 px-3 py-3.5">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500 dark:text-white/25">
           History
         </span>
         <button
           type="button"
           onClick={createChat}
           title="New chat"
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/6 bg-white/4 text-white/40 transition hover:border-white/12 hover:bg-white/8 hover:text-white/80"
+          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-neutral-300 dark:border-white/6 bg-neutral-100 dark:bg-white/4 text-neutral-600 dark:text-white/40 transition hover:border-neutral-400 dark:hover:border-white/12 hover:bg-neutral-200 dark:hover:bg-white/8 hover:text-neutral-800 dark:hover:text-white/80"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -1534,18 +1535,17 @@ export default function ChatPage() {
 
   if (!hydrated) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-[#0c0c0c] text-white/30 text-sm">
+      <div className="flex h-dvh items-center justify-center bg-neutral-50 dark:bg-[#0c0c0c] text-neutral-500 dark:text-white/30 text-sm">
         Loading…
       </div>
     );
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-[#0c0c0c] text-white">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-white/6 bg-[#0a0a0a] md:flex">
+    <div className="flex h-dvh overflow-hidden bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-white">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-neutral-200 dark:border-white/6 bg-white dark:bg-[#0a0a0a] md:flex">
         {sidebarContent}
       </aside>
-
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
@@ -1553,12 +1553,12 @@ export default function ChatPage() {
             onClick={() => setSidebarOpen(false)}
             aria-hidden
           />
-          <aside className="relative z-10 flex w-[min(18rem,85vw)] flex-col border-r border-white/6 bg-[#0a0a0a] shadow-2xl">
+          <aside className="relative z-10 flex w-[min(18rem,85vw)] flex-col border-r border-neutral-200 dark:border-white/6 bg-white dark:bg-[#0a0a0a] shadow-2xl">
             <div className="flex justify-end px-3 pt-3">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/35 hover:bg-white/8 hover:text-white/70"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-neutral-500 dark:text-white/35 hover:bg-neutral-100 dark:hover:bg-white/8 hover:text-neutral-700 dark:hover:text-white/70"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1567,25 +1567,24 @@ export default function ChatPage() {
           </aside>
         </div>
       )}
-
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/6 px-4">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-neutral-200 dark:border-white/6 px-4 bg-white dark:bg-transparent">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-white/35 transition hover:bg-white/6 hover:text-white/70 md:hidden"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-neutral-500 dark:text-white/35 transition hover:bg-neutral-100 dark:hover:bg-white/6 hover:text-neutral-700 dark:hover:text-white/70 md:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-white/85">
+            <p className="truncate text-sm font-medium text-neutral-800 dark:text-white/85">
               {active
                 ? active.title === "New chat"
                   ? "New conversation"
                   : active.title
                 : "No conversation"}
             </p>
-            <p className="truncate text-[11px] text-white/30">
+            <p className="truncate text-[11px] text-neutral-500 dark:text-white/30">
               {active
                 ? (AVAILABLE_MODELS.find((m) => m.id === selectedModel)
                     ?.label || selectedModel) +
@@ -1602,6 +1601,7 @@ export default function ChatPage() {
               />
             </div>
           )}
+          <ThemeToggle />
         </header>
 
         {active ? (
@@ -1622,39 +1622,38 @@ export default function ChatPage() {
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/6 ring-1 ring-white/6">
-              <Zap className="h-5 w-5 text-white/45" />
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-neutral-200 dark:bg-white/6 ring-1 ring-neutral-300 dark:ring-white/6">
+              <Zap className="h-5 w-5 text-neutral-500 dark:text-white/45" />
             </div>
-            <p className="text-lg font-medium tracking-tight text-white/85">
+            <p className="text-lg font-medium tracking-tight text-neutral-800 dark:text-white/85">
               No conversations yet
             </p>
-            <p className="mt-1.5 text-xs text-white/30">
+            <p className="mt-1.5 text-xs text-neutral-500 dark:text-white/30">
               Create a new chat to get started
             </p>
             <button
               onClick={createChat}
-              className="mt-6 flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-white/90"
+              className="mt-6 flex items-center gap-2 rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-sm font-medium text-white dark:text-black transition hover:bg-neutral-800 dark:hover:bg-white/90"
             >
               <Plus className="h-4 w-4" /> New chat
             </button>
           </div>
         )}
       </main>
-
       <AlertDialog
         open={Boolean(deleteTargetId)}
         onOpenChange={(open) => !open && setDeleteTargetId(null)}
       >
-        <AlertDialogContent className="border-white/10 bg-[#161616] text-white">
+        <AlertDialogContent className="border-neutral-200 dark:border-white/10 bg-white dark:bg-[#161616] text-neutral-900 dark:text-white">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this chat?</AlertDialogTitle>
-            <AlertDialogDescription className="text-white/50">
+            <AlertDialogDescription className="text-neutral-500 dark:text-white/50">
               This removes the conversation from your history on this device. It
               cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="border-white/10 bg-transparent text-white/70 hover:bg-white/5 hover:text-white">
+            <AlertDialogCancel className="border-neutral-200 dark:border-white/10 bg-transparent text-neutral-600 dark:text-white/70 hover:bg-neutral-100 dark:hover:bg-white/5 hover:text-neutral-900 dark:hover:text-white">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
