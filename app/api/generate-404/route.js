@@ -6,6 +6,12 @@ const groq = createGroq({
   apiKey: process.env.GROQ_API_KEY,
 });
 
+const MODELS = [
+  "groq/compound",
+  "groq/compound-mini",
+  "meta-llama/llama-4-scout-17b-16e-instruct",
+];
+
 const CSS_FRAMEWORK_INSTRUCTIONS = {
   tailwind:
     "Use Tailwind CSS utility classes exactly as shown in the template.",
@@ -77,23 +83,38 @@ RULES:
 7. Output clean, production-ready code with no comments or explanations.
 8. Return ONLY the component code — nothing else.`;
 
-    const { text } = await generateText({
-      model: groq("llama-3.3-70b-versatile"),
-      prompt,
-      temperature: 0.2,
-      maxTokens: 4000,
-    });
+    let lastError = null;
+    for (const model of MODELS) {
+      try {
+        const { text } = await generateText({
+          model: groq(model),
+          prompt,
+          temperature: 0.2,
+          maxTokens: 4000,
+        });
 
-    const cleanCode = text
-      .replace(/```[\w]*\n?/g, "")
-      .replace(/```$/g, "")
-      .trim();
+        if (text && text.trim().length > 0) {
+          const cleanCode = text
+            .replace(/```[\w]*\n?/g, "")
+            .replace(/```$/g, "")
+            .trim();
 
-    return NextResponse.json({
-      code: cleanCode,
-      targetFile: detection.targetFile,
-      detection: detection,
-    });
+          return NextResponse.json({
+            code: cleanCode,
+            targetFile: detection.targetFile,
+            detection: detection,
+          });
+        }
+        // If text is empty, treat as failure and try next model
+        lastError = new Error("Empty response from model " + model);
+      } catch (err) {
+        lastError = err;
+        // Continue to next model
+      }
+    }
+
+    // All models failed
+    throw lastError || new Error("All models failed to generate a response");
   } catch (error) {
     console.error("Code generation error:", error);
     return NextResponse.json(
