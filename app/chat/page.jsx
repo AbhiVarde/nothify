@@ -9,7 +9,6 @@ import {
 } from "react";
 import {
   Plus,
-  Send,
   Trash2,
   MessageSquare,
   Zap,
@@ -23,6 +22,7 @@ import {
   ThumbsDown,
   RotateCcw,
   MoreHorizontal,
+  ArrowUp,
   Bot,
 } from "lucide-react";
 import {
@@ -191,11 +191,11 @@ const getAutoTitle = (msgs) => {
 function ModelSelect({ selectedModel, onModelChange, rateLimitedModels }) {
   return (
     <Select value={selectedModel} onValueChange={onModelChange}>
-      <SelectTrigger className="h-9 rounded-xl border border-neutral-200/70 bg-neutral-100 px-3 text-sm font-medium text-neutral-700 shadow-none transition hover:bg-neutral-200 dark:border-white/6 dark:bg-white/4 dark:text-white/75 dark:hover:bg-white/8">
+      <SelectTrigger className="h-9 rounded-lg border border-neutral-200/70 bg-neutral-100 px-3 text-sm font-medium text-neutral-700 shadow-none transition hover:bg-neutral-200 dark:border-white/6 dark:bg-white/4 dark:text-white/75 dark:hover:bg-white/8">
         <SelectValue />
       </SelectTrigger>
 
-      <SelectContent className="rounded-xl border border-neutral-200 bg-white text-neutral-900 shadow-xl dark:border-white/8 dark:bg-[#111111] dark:text-white/85">
+      <SelectContent className="rounded-lg border border-neutral-200 bg-white text-neutral-900 shadow-xl dark:border-white/8 dark:bg-[#111111] dark:text-white/85">
         {AVAILABLE_MODELS.map((m) => (
           <SelectItem
             key={m.id}
@@ -378,7 +378,7 @@ const SessionRow = memo(function SessionRow({
         onKeyDown={(e) => {
           if (e.key === "Enter" && !isEditing) onSelect(session.id);
         }}
-        className={`group flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
+        className={`group flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors ${
           isActive
             ? "bg-neutral-200 dark:bg-white/8 text-neutral-900 dark:text-white/90"
             : "text-neutral-500 dark:text-white/35 hover:bg-neutral-100 dark:hover:bg-white/4 hover:text-neutral-700 dark:hover:text-white/65"
@@ -403,7 +403,7 @@ const SessionRow = memo(function SessionRow({
               if (e.key === "Escape") onCancelEdit();
             }}
             onBlur={onCommitEdit}
-            className="min-w-0 flex-1 rounded-md border border-neutral-300 dark:border-white/15 bg-white dark:bg-white/6 px-1.5 py-0.5 text-xs text-neutral-900 dark:text-white/90 outline-none focus:border-neutral-500 dark:focus:border-white/25"
+            className="min-w-0 flex-1 rounded-lg border border-neutral-300 dark:border-white/15 bg-white dark:bg-white/6 px-1.5 py-0.5 text-xs text-neutral-900 dark:text-white/90 outline-none focus:border-neutral-500 dark:focus:border-white/25"
           />
         ) : (
           <span className="min-w-0 flex-1 truncate text-xs">
@@ -419,7 +419,7 @@ const SessionRow = memo(function SessionRow({
                   e.stopPropagation();
                   setPopoverOpen((v) => !v);
                 }}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 dark:text-white/35 hover:bg-neutral-200 dark:hover:bg-white/8 hover:text-neutral-700 dark:hover:text-white/70"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-neutral-500 dark:text-white/35 hover:bg-neutral-200 dark:hover:bg-white/8 hover:text-neutral-700 dark:hover:text-white/70"
               >
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
@@ -436,7 +436,7 @@ const SessionRow = memo(function SessionRow({
                   setPopoverOpen(false);
                   onStartEdit(session.id, session.title);
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-white/10"
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-white/10"
               >
                 <Pencil className="h-3 w-3" /> Rename
               </button>
@@ -447,7 +447,7 @@ const SessionRow = memo(function SessionRow({
                   setPopoverOpen(false);
                   onDelete(session.id);
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15"
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15"
               >
                 <Trash2 className="h-3 w-3" /> Delete
               </button>
@@ -461,7 +461,7 @@ const SessionRow = memo(function SessionRow({
                 e.stopPropagation();
                 onCommitEdit();
               }}
-              className="flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-emerald-600 dark:hover:text-emerald-400"
+              className="flex h-6 w-6 items-center justify-center rounded-lg text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-emerald-600 dark:hover:text-emerald-400"
             >
               <Check className="h-3 w-3" />
             </button>
@@ -471,7 +471,7 @@ const SessionRow = memo(function SessionRow({
                 e.stopPropagation();
                 onCancelEdit();
               }}
-              className="flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-red-600 dark:hover:text-red-400"
+              className="flex h-6 w-6 items-center justify-center rounded-lg text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-red-600 dark:hover:text-red-400"
             >
               <X className="h-3 w-3" />
             </button>
@@ -591,7 +591,7 @@ function ChatPane({
       >
         {messages.length === 0 ? (
           <div className="flex h-full min-h-50 flex-col items-center justify-center px-6 text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-neutral-200 dark:bg-white/6 ring-1 ring-neutral-300 dark:ring-white/6">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-200 dark:bg-white/6 ring-1 ring-neutral-300 dark:ring-white/6">
               <Zap className="h-5 w-5 text-neutral-500 dark:text-white/45" />
             </div>
             <p className="text-lg font-medium tracking-tight text-neutral-800 dark:text-white/85">
@@ -626,7 +626,7 @@ function ChatPane({
                         value={userEditDraft}
                         onChange={(e) => setUserEditDraft(e.target.value)}
                         rows={3}
-                        className="w-full resize-none rounded-2xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-white/6 px-4 py-3 text-sm text-neutral-900 dark:text-white/90 outline-none focus:border-neutral-500 dark:focus:border-white/25"
+                        className="w-full resize-none rounded-xl border border-neutral-300 dark:border-white/15 bg-white dark:bg-white/6 px-4 py-3 text-sm text-neutral-900 dark:text-white/90 outline-none focus:border-neutral-500 dark:focus:border-white/25"
                       />
                       <div className="flex justify-end gap-2">
                         <button
@@ -654,8 +654,8 @@ function ChatPane({
                       <div
                         className={
                           isUser
-                            ? "max-w-[min(100%,28rem)] rounded-2xl rounded-br-md bg-neutral-200 dark:bg-white/10 px-4 py-3 text-[0.9375rem] leading-relaxed text-neutral-900 dark:text-white/92 shadow-sm"
-                            : "max-w-[min(100%,36rem)] rounded-2xl rounded-bl-md px-4 py-3 text-[0.9375rem] leading-relaxed text-neutral-800 dark:text-white/78"
+                            ? "max-w-[min(100%,28rem)] rounded-xl rounded-br-md bg-neutral-200 dark:bg-white/10 px-4 py-3 text-[0.9375rem] leading-relaxed text-neutral-900 dark:text-white/92 shadow-sm"
+                            : "max-w-[min(100%,36rem)] rounded-xl rounded-bl-md px-4 py-3 text-[0.9375rem] leading-relaxed text-neutral-800 dark:text-white/78"
                         }
                       >
                         <div className="wrap-break-word">
@@ -722,17 +722,18 @@ function ChatPane({
       <div className="shrink-0 border-t border-neutral-200 dark:border-white/5 bg-neutral-50/80 dark:bg-neutral-950/80 px-4 pb-6 pt-4 backdrop-blur-md">
         <div className="mx-auto w-full max-w-3xl">
           {error && (
-            <p className="mb-3 rounded-xl border border-red-300 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+            <p className="mb-3 rounded-lg border border-red-300 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
               {error}
             </p>
           )}
-          <div className="flex items-center gap-2 rounded-[1.35rem] border border-neutral-300 dark:border-white/10 bg-white dark:bg-neutral-900 p-2 pl-4 shadow-sm dark:shadow-[0_8px_32px_rgba(0,0,0,0.35)] ring-1 ring-neutral-200 dark:ring-white/4 transition-[border-color,box-shadow] focus-within:border-neutral-500 dark:focus-within:border-white/18 focus-within:ring-neutral-400 dark:focus-within:ring-white/8">
+          <div className="relative flex items-end gap-2 rounded-2xl border border-neutral-200/60 bg-white px-3 py-1.5 shadow-sm transition-colors focus-within:border-neutral-300 dark:border-white/8 dark:bg-[#111111] dark:focus-within:border-white/12">
             <textarea
               ref={taRef}
               value={draft}
               onChange={(e) => {
-                if (e.target.value.length <= MAX_INPUT_LENGTH)
+                if (e.target.value.length <= MAX_INPUT_LENGTH) {
                   setDraft(e.target.value);
+                }
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -740,19 +741,20 @@ function ChatPane({
                   submit();
                 }
               }}
-              placeholder="Message Nothify…"
+              placeholder="Message Nothify..."
               rows={1}
               maxLength={MAX_INPUT_LENGTH}
-              className="max-h-42 min-h-6 flex-1 resize-none bg-transparent py-2.5 text-[0.9375rem] leading-6 text-neutral-900 dark:text-white/90 placeholder:text-neutral-400 dark:placeholder:text-white/25 focus:outline-none"
+              className="max-h-32 min-h-5 flex-1 resize-none bg-transparent py-1 text-sm leading-6 text-neutral-900 placeholder:text-neutral-500 focus:outline-none dark:text-white/90 dark:placeholder:text-white/25"
             />
+
             {isStreaming ? (
               <button
                 type="button"
                 onClick={() => onStop(sessionId)}
                 aria-label="Stop generating"
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-neutral-300 dark:bg-white/15 text-neutral-900 dark:text-white ring-1 ring-neutral-400 dark:ring-white/20 transition hover:bg-neutral-400 dark:hover:bg-white/25"
+                className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-neutral-700 transition-colors hover:bg-neutral-300 dark:bg-white/8 dark:text-white/75 dark:hover:bg-white/12"
               >
-                <Square className="h-3.5 w-3.5 fill-current" />
+                <Square className="h-3 w-3 fill-current" />
               </button>
             ) : (
               <button
@@ -760,9 +762,9 @@ function ChatPane({
                 onClick={submit}
                 disabled={!draft.trim()}
                 aria-label="Send message"
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center self-center rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 transition hover:bg-neutral-800 dark:hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-25"
+                className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-30 dark:bg-white dark:text-black dark:hover:bg-white/90"
               >
-                <Send className="h-4 w-4" />
+                <ArrowUp className="h-4 w-4" strokeWidth={2.5} />
               </button>
             )}
           </div>
@@ -1501,21 +1503,28 @@ export default function ChatPage() {
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-neutral-200 dark:border-white/5 px-3 py-3.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500 dark:text-white/25">
-          History
-        </span>
+      <div className="flex items-center justify-between border-b border-neutral-200/70 dark:border-white/6 px-4 py-2.5">
+        <div>
+          <p className="text-sm font-semibold text-neutral-900 dark:text-white/90">
+            Chats
+          </p>
+          <p className="text-xs text-neutral-500 dark:text-white/35">
+            Recent conversations
+          </p>
+        </div>
+
         <button
           type="button"
           onClick={createChat}
           title="New chat"
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-neutral-300 dark:border-white/6 bg-neutral-100 dark:bg-white/4 text-neutral-600 dark:text-white/40 transition hover:border-neutral-400 dark:hover:border-white/12 hover:bg-neutral-200 dark:hover:bg-white/8 hover:text-neutral-800 dark:hover:text-white/80"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200/70 bg-neutral-100 text-neutral-600 transition hover:bg-neutral-200 hover:text-neutral-800 dark:border-white/6 dark:bg-white/4 dark:text-white/55 dark:hover:bg-white/8 dark:hover:text-white/85"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
         </button>
       </div>
-      <nav className="flex-1 overflow-y-auto px-2 py-2">
-        <ul className="space-y-0.5">
+
+      <nav className="flex-1 overflow-y-auto px-2.5 py-2.5">
+        <ul className="space-y-1">
           {sortedSessions.map((s) => (
             <SessionRow
               key={s.id}
@@ -1547,26 +1556,28 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-white">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-neutral-200 dark:border-white/6 bg-white dark:bg-[#0a0a0a] md:flex">
+      <aside className="hidden w-72 shrink-0 border-r border-neutral-200/70 bg-white dark:border-white/6 dark:bg-[#0a0a0a] md:flex md:flex-col">
         {sidebarContent}
       </aside>
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
             aria-hidden
           />
-          <aside className="relative z-10 flex w-[min(18rem,85vw)] flex-col border-r border-neutral-200 dark:border-white/6 bg-white dark:bg-[#0a0a0a] shadow-2xl">
+
+          <aside className="relative z-10 flex w-[min(20rem,88vw)] flex-col border-r border-neutral-200/70 bg-white shadow-2xl dark:border-white/6 dark:bg-[#0a0a0a]">
             <div className="flex justify-end px-3 pt-3">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-neutral-500 dark:text-white/35 hover:bg-neutral-100 dark:hover:bg-white/8 hover:text-neutral-700 dark:hover:text-white/70"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-700 dark:text-white/40 dark:hover:bg-white/8 dark:hover:text-white/80"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
+
             {sidebarContent}
           </aside>
         </div>
@@ -1576,7 +1587,7 @@ export default function ChatPage() {
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-700 dark:text-white/50 dark:hover:bg-white/6 dark:hover:text-white md:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-700 dark:text-white/50 dark:hover:bg-white/6 dark:hover:text-white md:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -1612,7 +1623,7 @@ export default function ChatPage() {
           <button
             onClick={() => router.push("/")}
             title="AI Agent – 404 Generator"
-            className="flex h-9 items-center gap-2 rounded-xl border border-neutral-200/70 bg-neutral-100 px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-200 dark:border-white/6 dark:bg-white/4 dark:text-white/75 dark:hover:bg-white/8"
+            className="flex h-9 items-center gap-2 rounded-lg border border-neutral-200/70 bg-neutral-100 px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-200 dark:border-white/6 dark:bg-white/4 dark:text-white/75 dark:hover:bg-white/8"
           >
             <Bot className="h-4 w-4" />
             <span className="hidden sm:inline">AI Agent</span>
@@ -1639,7 +1650,7 @@ export default function ChatPage() {
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-neutral-200 dark:bg-white/6 ring-1 ring-neutral-300 dark:ring-white/6">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-200 dark:bg-white/6 ring-1 ring-neutral-300 dark:ring-white/6">
               <Zap className="h-5 w-5 text-neutral-500 dark:text-white/45" />
             </div>
             <p className="text-lg font-medium tracking-tight text-neutral-800 dark:text-white/85">
@@ -1650,7 +1661,7 @@ export default function ChatPage() {
             </p>
             <button
               onClick={createChat}
-              className="mt-6 flex items-center gap-2 rounded-xl bg-neutral-900 dark:bg-white px-4 py-2 text-sm font-medium text-white dark:text-black transition hover:bg-neutral-800 dark:hover:bg-white/90"
+              className="mt-6 flex items-center gap-2 rounded-lg bg-neutral-900 dark:bg-white px-4 py-2 text-sm font-medium text-white dark:text-black transition hover:bg-neutral-800 dark:hover:bg-white/90"
             >
               <Plus className="h-4 w-4" /> New chat
             </button>
