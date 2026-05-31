@@ -927,7 +927,7 @@ export default function Home() {
     <div className="min-h-screen flex flex-col bg-neutral-50 dark:bg-neutral-950 px-4">
       <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-172.5 space-y-4">
-          <div className="mt-6 text-center space-y-3 mb-8">
+          <div className="my-6 text-center space-y-3">
             <div className="flex items-center justify-center gap-2">
               <Image
                 src="/favicon.ico"
@@ -972,6 +972,46 @@ export default function Home() {
                   {item}
                 </span>
               ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 ">
+            <div className="flex items-center gap-1.5 flex-wrap justify-center">
+              <span>Also available as an agent skill</span>
+              <span className="hidden sm:inline">·</span>
+              <a
+                href="https://skills.sh/AbhiVarde/nothify-skill"
+                target="_blank"
+                rel="noreferrer"
+                className="hidden sm:inline underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              >
+                skills.sh
+              </a>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <code className="bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 rounded text-neutral-600 dark:text-neutral-300 text-xs">
+                npx skills add AbhiVarde/nothify-skill
+              </code>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(
+                    "npx skills add AbhiVarde/nothify-skill",
+                  );
+                  toast.success("Copied");
+                }}
+                className="p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors shrink-0"
+                title="Copy install command"
+              >
+                <Copy size={12} />
+              </button>
+              <a
+                href="https://skills.sh/AbhiVarde/nothify-skill"
+                target="_blank"
+                rel="noreferrer"
+                className="sm:hidden underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              >
+                skills.sh
+              </a>
             </div>
           </div>
 
