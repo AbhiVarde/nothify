@@ -23,6 +23,7 @@ import {
   ThumbsDown,
   RotateCcw,
   MoreHorizontal,
+  Bot,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -51,6 +52,7 @@ import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/atom-one-dark.css";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useRouter } from "next/navigation";
 
 const STORAGE_SESSIONS = "nothify_v3_sessions";
 const STORAGE_ACTIVE = "nothify_v3_active";
@@ -189,16 +191,17 @@ const getAutoTitle = (msgs) => {
 function ModelSelect({ selectedModel, onModelChange, rateLimitedModels }) {
   return (
     <Select value={selectedModel} onValueChange={onModelChange}>
-      <SelectTrigger className="h-7 w-auto gap-1 border-0 bg-neutral-200/60 dark:bg-white/6 px-2 text-xs text-neutral-600 dark:text-white/60 hover:bg-neutral-300/60 dark:hover:bg-white/10">
+      <SelectTrigger className="h-9 rounded-xl border border-neutral-200/70 bg-neutral-100 px-3 text-sm font-medium text-neutral-700 shadow-none transition hover:bg-neutral-200 dark:border-white/6 dark:bg-white/4 dark:text-white/75 dark:hover:bg-white/8">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className="border-neutral-200 dark:border-white/10 bg-white dark:bg-[#161616] text-neutral-900 dark:text-white/80">
+
+      <SelectContent className="rounded-xl border border-neutral-200 bg-white text-neutral-900 shadow-xl dark:border-white/8 dark:bg-[#111111] dark:text-white/85">
         {AVAILABLE_MODELS.map((m) => (
           <SelectItem
             key={m.id}
             value={m.id}
             disabled={rateLimitedModels.has(m.id)}
-            className="text-xs data-disabled:text-neutral-400 dark:data-disabled:text-white/20 data-disabled:line-through"
+            className="text-sm data-disabled:opacity-40"
           >
             {m.label}
             {rateLimitedModels.has(m.id) ? " (rate limited)" : ""}
@@ -802,6 +805,7 @@ export default function ChatPage() {
     );
   });
   const [rateLimitedModels, setRateLimitedModels] = useState(() => new Set());
+  const router = useRouter();
 
   const sessionsRef = useRef(sessions);
   const activeIdRef = useRef(activeId);
@@ -1568,30 +1572,33 @@ export default function ChatPage() {
         </div>
       )}
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-neutral-200 dark:border-white/6 px-4 bg-white dark:bg-transparent">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-neutral-200/70 dark:border-white/6 px-4 bg-white dark:bg-[#0a0a0a]">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-neutral-500 dark:text-white/35 transition hover:bg-neutral-100 dark:hover:bg-white/6 hover:text-neutral-700 dark:hover:text-white/70 md:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-700 dark:text-white/50 dark:hover:bg-white/6 dark:hover:text-white md:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
+
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-neutral-800 dark:text-white/85">
+            <p className="truncate text-sm font-medium text-neutral-900 dark:text-white/90">
               {active
                 ? active.title === "New chat"
                   ? "New conversation"
                   : active.title
                 : "No conversation"}
             </p>
-            <p className="truncate text-[11px] text-neutral-500 dark:text-white/30">
+
+            <p className="truncate text-xs text-neutral-500 dark:text-white/40">
               {active
                 ? (AVAILABLE_MODELS.find((m) => m.id === selectedModel)
                     ?.label || selectedModel) +
-                  (streamingIds.has(activeId) ? " · responding…" : "")
+                  (streamingIds.has(activeId) ? " · responding..." : "")
                 : "Start a new chat"}
             </p>
           </div>
+
           {active && (
             <div className="hidden md:block">
               <ModelSelect
@@ -1601,6 +1608,16 @@ export default function ChatPage() {
               />
             </div>
           )}
+
+          <button
+            onClick={() => router.push("/")}
+            title="AI Agent – 404 Generator"
+            className="flex h-9 items-center gap-2 rounded-xl border border-neutral-200/70 bg-neutral-100 px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-200 dark:border-white/6 dark:bg-white/4 dark:text-white/75 dark:hover:bg-white/8"
+          >
+            <Bot className="h-4 w-4" />
+            <span className="hidden sm:inline">AI Agent</span>
+          </button>
+
           <ThemeToggle />
         </header>
 
