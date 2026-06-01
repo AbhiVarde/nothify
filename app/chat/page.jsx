@@ -24,6 +24,7 @@ import {
   MoreHorizontal,
   ArrowUp,
   Bot,
+  BadgeCheck,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -53,6 +54,7 @@ import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/atom-one-dark.css";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 const STORAGE_SESSIONS = "nothify_v3_sessions";
 const STORAGE_ACTIVE = "nothify_v3_active";
@@ -1583,7 +1585,7 @@ export default function ChatPage() {
         </div>
       )}
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-neutral-200/70 dark:border-white/6 px-4 bg-white dark:bg-[#0a0a0a]">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-neutral-200/70 dark:border-white/6 bg-white px-4 dark:bg-[#0a0a0a]">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
@@ -1620,14 +1622,25 @@ export default function ChatPage() {
             </div>
           )}
 
-          <button
-            onClick={() => router.push("/")}
-            title="AI Agent – 404 Generator"
+          <Link
+            href="/"
+            title="AI Agent"
             className="flex h-9 items-center gap-2 rounded-lg border border-neutral-200/70 bg-neutral-100 px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-200 dark:border-white/6 dark:bg-white/4 dark:text-white/75 dark:hover:bg-white/8"
           >
             <Bot className="h-4 w-4" />
             <span className="hidden sm:inline">AI Agent</span>
-          </button>
+          </Link>
+
+          <a
+            href="https://www.skills.sh/abhivarde/nothify-skill/nothify"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="View Skill"
+            className="flex h-9 items-center gap-2 rounded-lg border border-neutral-200/70 bg-neutral-100 px-3 text-sm font-medium text-neutral-700 transition hover:bg-neutral-200 dark:border-white/6 dark:bg-white/4 dark:text-white/75 dark:hover:bg-white/8"
+          >
+            <BadgeCheck className="h-4 w-4" />
+            <span className="hidden sm:inline">Skill</span>
+          </a>
 
           <ThemeToggle />
         </header>
