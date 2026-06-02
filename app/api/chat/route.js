@@ -27,12 +27,18 @@ async function runLLMStream(streamId, messages, model) {
     }
     await completeStream(streamId);
   } catch (err) {
-    const message = err?.message || "Stream failed";
+    const raw = err?.message || "Stream failed";
     const status = err?.statusCode || err?.response?.status;
     if (status === 429) {
       await failStream(streamId, `RATE_LIMIT:${model}`);
+    } else if (status === 413 || raw.includes("Entity Too Large")) {
+      await failStream(streamId, "Message too long – please shorten your question.");
+    } else if (status === 401 || status === 403) {
+      await failStream(streamId, "Authentication error – check your API key.");
+    } else if (status === 500 || status === 502 || status === 503) {
+      await failStream(streamId, "AI service temporarily unavailable.");
     } else {
-      await failStream(streamId, message);
+      await failStream(streamId, "An unexpected error occurred. Please try again.");
     }
   }
 }
@@ -67,9 +73,7 @@ export async function POST(req) {
             await waitForUpdate(streamId);
           }
         } catch {
-          try {
-            controller.close();
-          } catch {}
+          try { controller.close(); } catch { }
         }
       },
     });
@@ -81,8 +85,7 @@ export async function POST(req) {
       },
     });
   } catch (error) {
-    if (streamId)
-      await failStream(streamId, error.message || "Internal server error");
+    if (streamId) await failStream(streamId, error.message || "Internal server error");
     return new Response(
       JSON.stringify({ error: error.message || "Internal server error" }),
       { status: 500, headers: { "Content-Type": "application/json" } },
