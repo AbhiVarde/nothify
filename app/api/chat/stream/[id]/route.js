@@ -26,8 +26,10 @@ export async function GET(req, { params }) {
           sent += text.length;
         }
         if (done) {
-          if (error) controller.error(new Error(error));
-          else controller.close();
+          if (error) {
+            controller.enqueue(encoder.encode('\x02' + error));
+          }
+          controller.close();
           return;
         }
         await waitForUpdate(id);
