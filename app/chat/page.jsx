@@ -68,7 +68,10 @@ const MAX_INPUT_LENGTH = 2000;
 
 const AVAILABLE_MODELS = [
   { id: "groq/compound-mini", label: "Groq Compound Mini" },
-  { id: "meta-llama/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout 17B (Long Context)" },
+  {
+    id: "meta-llama/llama-4-scout-17b-16e-instruct",
+    label: "Llama 4 Scout 17B (Long Context)",
+  },
   { id: "groq/compound", label: "Groq Compound (may hit size limits)" },
 ];
 
@@ -100,7 +103,7 @@ const loadSessions = () => {
       const d = JSON.parse(legacy);
       if (Array.isArray(d) && d.length > 0) return normalizeSessions(d);
     }
-  } catch { }
+  } catch {}
   return null;
 };
 
@@ -117,22 +120,22 @@ const persist = (sessions, activeId) => {
   try {
     localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(sessions));
     if (activeId) localStorage.setItem(STORAGE_ACTIVE, activeId);
-  } catch { }
+  } catch {}
 };
 
 const persistSelectedModel = (model) => {
   try {
     localStorage.setItem(STORAGE_SELECTED_MODEL, model);
-  } catch { }
+  } catch {}
 };
 
 const savePendingStream = (state) => {
   try {
     localStorage.setItem(
       STORAGE_PENDING,
-      JSON.stringify({ ...state, updatedAt: Date.now() })
+      JSON.stringify({ ...state, updatedAt: Date.now() }),
     );
-  } catch { }
+  } catch {}
 };
 
 const loadPendingStream = () => {
@@ -154,7 +157,7 @@ const loadPendingStream = () => {
 const clearPendingStream = () => {
   try {
     localStorage.removeItem(STORAGE_PENDING);
-  } catch { }
+  } catch {}
 };
 
 function findPendingFromSessions(sessionList) {
@@ -291,10 +294,11 @@ function ActionBtn({ title, onClick, active, children }) {
       type="button"
       title={title}
       onClick={onClick}
-      className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${active
-        ? "bg-neutral-300 dark:bg-white/12 text-neutral-900 dark:text-white/80"
-        : "text-neutral-500 dark:text-white/35 hover:bg-neutral-200 dark:hover:bg-white/8 hover:text-neutral-700 dark:hover:text-white/70"
-        }`}
+      className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition ${
+        active
+          ? "bg-neutral-300 dark:bg-white/12 text-neutral-900 dark:text-white/80"
+          : "text-neutral-500 dark:text-white/35 hover:bg-neutral-200 dark:hover:bg-white/8 hover:text-neutral-700 dark:hover:text-white/70"
+      }`}
     >
       {children}
     </button>
@@ -305,9 +309,12 @@ function CopyBtn({ text }) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef(null);
 
-  useEffect(() => () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const copy = async () => {
     try {
@@ -315,11 +322,15 @@ function CopyBtn({ text }) {
       setCopied(true);
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 1600);
-    } catch { }
+    } catch {}
   };
 
   return (
-    <ActionBtn title={copied ? "Copied" : "Copy"} active={copied} onClick={copy}>
+    <ActionBtn
+      title={copied ? "Copied" : "Copy"}
+      active={copied}
+      onClick={copy}
+    >
       {copied ? (
         <Check className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400/90" />
       ) : (
@@ -387,10 +398,11 @@ const SessionRow = memo(function SessionRow({
         onKeyDown={(e) => {
           if (e.key === "Enter" && !isEditing) onSelect(session.id);
         }}
-        className={`group flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors ${isActive
-          ? "bg-neutral-200 dark:bg-white/8 text-neutral-900 dark:text-white/90"
-          : "text-neutral-500 dark:text-white/35 hover:bg-neutral-100 dark:hover:bg-white/4 hover:text-neutral-700 dark:hover:text-white/65"
-          }`}
+        className={`group flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors ${
+          isActive
+            ? "bg-neutral-200 dark:bg-white/8 text-neutral-900 dark:text-white/90"
+            : "text-neutral-500 dark:text-white/35 hover:bg-neutral-100 dark:hover:bg-white/4 hover:text-neutral-700 dark:hover:text-white/65"
+        }`}
       >
         <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-60" />
         {isStreaming && (
@@ -414,7 +426,9 @@ const SessionRow = memo(function SessionRow({
             className="min-w-0 flex-1 rounded-lg border border-neutral-300 dark:border-white/15 bg-white dark:bg-white/6 px-1.5 py-0.5 text-xs text-neutral-900 dark:text-white/90 outline-none focus:border-neutral-500 dark:focus:border-white/25"
           />
         ) : (
-          <span className="min-w-0 flex-1 truncate text-xs">{session.title}</span>
+          <span className="min-w-0 flex-1 truncate text-xs">
+            {session.title}
+          </span>
         )}
         {!isEditing ? (
           <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
@@ -463,14 +477,20 @@ const SessionRow = memo(function SessionRow({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); onCommitEdit(); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onCommitEdit();
+              }}
               className="flex h-6 w-6 items-center justify-center rounded-lg text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-emerald-600 dark:hover:text-emerald-400"
             >
               <Check className="h-3 w-3" />
             </button>
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); onCancelEdit(); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onCancelEdit();
+              }}
               className="flex h-6 w-6 items-center justify-center rounded-lg text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-red-600 dark:hover:text-red-400"
             >
               <X className="h-3 w-3" />
@@ -504,8 +524,14 @@ function ChatPane({
   const [editingUserId, setEditingUserId] = useState(null);
   const [userEditDraft, setUserEditDraft] = useState("");
 
-  const lastUserIdx = messages.reduce((acc, m, i) => (m.role === "user" ? i : acc), -1);
-  const lastAssistantIdx = messages.reduce((acc, m, i) => (m.role === "assistant" ? i : acc), -1);
+  const lastUserIdx = messages.reduce(
+    (acc, m, i) => (m.role === "user" ? i : acc),
+    -1,
+  );
+  const lastAssistantIdx = messages.reduce(
+    (acc, m, i) => (m.role === "assistant" ? i : acc),
+    -1,
+  );
 
   useEffect(() => {
     if (!stickToBottom.current) return;
@@ -534,7 +560,11 @@ function ChatPane({
   const submit = async () => {
     const text = draft.trim();
     if (!text || isStreaming) return;
-    const userMessage = { id: crypto.randomUUID(), role: "user", content: text };
+    const userMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: text,
+    };
     setDraft("");
     stickToBottom.current = true;
     const nextMessages = [...messages, userMessage];
@@ -573,27 +603,41 @@ function ChatPane({
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CURSOR_STYLES }} />
-      <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain scroll-smooth">
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto overscroll-contain scroll-smooth"
+      >
         {messages.length === 0 ? (
           <div className="flex h-full min-h-50 flex-col items-center justify-center px-6 text-center">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-200 dark:bg-white/6 ring-1 ring-neutral-300 dark:ring-white/6">
               <Zap className="h-5 w-5 text-neutral-500 dark:text-white/45" />
             </div>
-            <p className="text-lg font-medium tracking-tight text-neutral-800 dark:text-white/85">How can I help?</p>
+            <p className="text-lg font-medium tracking-tight text-neutral-800 dark:text-white/85">
+              How can I help?
+            </p>
             <p className="mt-1.5 text-xs text-neutral-500 dark:text-white/30">
-              {AVAILABLE_MODELS.find((m) => m.id === selectedModel)?.label || selectedModel}
+              {AVAILABLE_MODELS.find((m) => m.id === selectedModel)?.label ||
+                selectedModel}
             </p>
           </div>
         ) : (
           <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8 sm:px-6">
             {messages.map((msg, i) => {
               const isUser = msg.role === "user";
-              const isTyping = !isUser && i === messages.length - 1 && isStreaming && msg.content;
+              const isTyping =
+                !isUser &&
+                i === messages.length - 1 &&
+                isStreaming &&
+                msg.content;
               const isLastUser = isUser && i === lastUserIdx;
-              const isLastAssistant = !isUser && i === lastAssistantIdx && !isStreaming;
+              const isLastAssistant =
+                !isUser && i === lastAssistantIdx && !isStreaming;
 
               return (
-                <div key={msg.id} className={`group ${isUser ? "flex justify-end" : "flex flex-col items-start"}`}>
+                <div
+                  key={msg.id}
+                  className={`group ${isUser ? "flex justify-end" : "flex flex-col items-start"}`}
+                >
                   {isUser && editingUserId === msg.id ? (
                     <div className="w-full max-w-[min(100%,28rem)] space-y-2">
                       <textarea
@@ -605,7 +649,10 @@ function ChatPane({
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => { setEditingUserId(null); setUserEditDraft(""); }}
+                          onClick={() => {
+                            setEditingUserId(null);
+                            setUserEditDraft("");
+                          }}
                           className="cursor-pointer rounded-lg px-3 py-1.5 text-xs text-neutral-500 dark:text-white/50 hover:bg-neutral-200 dark:hover:bg-white/8"
                         >
                           Cancel
@@ -643,7 +690,10 @@ function ChatPane({
                       </div>
                       {isLastUser && !isStreaming && (
                         <div className="mt-1 flex justify-end opacity-0 transition-opacity group-hover:opacity-100">
-                          <ActionBtn title="Edit message" onClick={() => startEditUser(msg)}>
+                          <ActionBtn
+                            title="Edit message"
+                            onClick={() => startEditUser(msg)}
+                          >
                             <Pencil className="h-3.5 w-3.5" />
                           </ActionBtn>
                         </div>
@@ -656,10 +706,17 @@ function ChatPane({
                           onRegenerate={
                             isLastAssistant
                               ? async () => {
-                                try { await onRegenerate(sessionId, selectedModel); } catch (e) {
-                                  toast.error(e.message || "Regenerate failed");
+                                  try {
+                                    await onRegenerate(
+                                      sessionId,
+                                      selectedModel,
+                                    );
+                                  } catch (e) {
+                                    toast.error(
+                                      e.message || "Regenerate failed",
+                                    );
+                                  }
                                 }
-                              }
                               : undefined
                           }
                         />
@@ -693,8 +750,16 @@ function ChatPane({
             <textarea
               ref={taRef}
               value={draft}
-              onChange={(e) => { if (e.target.value.length <= MAX_INPUT_LENGTH) setDraft(e.target.value); }}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
+              onChange={(e) => {
+                if (e.target.value.length <= MAX_INPUT_LENGTH)
+                  setDraft(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
               placeholder="Message Nothify..."
               rows={1}
               maxLength={MAX_INPUT_LENGTH}
@@ -722,11 +787,21 @@ function ChatPane({
             )}
           </div>
           <div className="mt-2.5 flex items-center justify-between text-[11px] text-neutral-500 dark:text-white/20">
-            <span>{isStreaming ? "Stop to keep the text shown so far" : "Enter to send · Shift+Enter for new line"}</span>
-            <span>{draft.length}/{MAX_INPUT_LENGTH}</span>
+            <span>
+              {isStreaming
+                ? "Stop to keep the text shown so far"
+                : "Enter to send · Shift+Enter for new line"}
+            </span>
+            <span>
+              {draft.length}/{MAX_INPUT_LENGTH}
+            </span>
           </div>
           <div className="mt-1 md:hidden">
-            <ModelSelect selectedModel={selectedModel} onModelChange={onModelChange} rateLimitedModels={rateLimitedModels} />
+            <ModelSelect
+              selectedModel={selectedModel}
+              onModelChange={onModelChange}
+              rateLimitedModels={rateLimitedModels}
+            />
           </div>
         </div>
       </div>
@@ -745,7 +820,9 @@ export default function ChatPage() {
   const [hydrated, setHydrated] = useState(false);
   const [selectedModel, setSelectedModel] = useState(() => {
     if (typeof window === "undefined") return AVAILABLE_MODELS[0].id;
-    return localStorage.getItem(STORAGE_SELECTED_MODEL) || AVAILABLE_MODELS[0].id;
+    return (
+      localStorage.getItem(STORAGE_SELECTED_MODEL) || AVAILABLE_MODELS[0].id
+    );
   });
   const [rateLimitedModels, setRateLimitedModels] = useState(() => new Set());
   const router = useRouter();
@@ -781,7 +858,9 @@ export default function ChatPage() {
     const storedActive = loadActiveId();
     if (stored?.length) {
       setSessions(stored);
-      const validActive = stored.some((s) => s.id === storedActive) ? storedActive : stored[0].id;
+      const validActive = stored.some((s) => s.id === storedActive)
+        ? storedActive
+        : stored[0].id;
       setActiveId(validActive);
     } else {
       const f = fresh();
@@ -800,7 +879,10 @@ export default function ChatPage() {
   useEffect(() => {
     const onBeforeUnload = () => {
       if (pendingSnapshotRef.current) {
-        savePendingStream({ ...pendingSnapshotRef.current, updatedAt: Date.now() });
+        savePendingStream({
+          ...pendingSnapshotRef.current,
+          updatedAt: Date.now(),
+        });
       }
       persist(sessionsRef.current, activeIdRef.current);
     };
@@ -808,35 +890,43 @@ export default function ChatPage() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, []);
 
-  const applyStreamText = useCallback((pending, text, { clearPending } = {}) => {
-    if (!text) return;
-    setSessions((prev) =>
-      prev.map((s) => {
-        if (s.id !== pending.sessionId) return s;
-        const hasAssistant = s.messages.some((m) => m.id === pending.tempId);
-        const messages = hasAssistant
-          ? s.messages.map((m) => {
-            if (m.id !== pending.tempId) return m;
-            if (clearPending) {
-              const { streamId: _s, ...rest } = m;
-              return { ...rest, content: text };
-            }
-            return { ...m, content: text, streamId: pending.streamId };
-          })
-          : [
-            ...(pending.baseMessages ?? []),
-            { id: pending.tempId, role: "assistant", content: text, streamId: clearPending ? undefined : pending.streamId },
-          ];
-        return {
-          ...s,
-          messages,
-          title: s.titleEdited ? s.title : getAutoTitle(messages),
-          updatedAt: Date.now(),
-        };
-      })
-    );
-    if (clearPending) clearPendingStream();
-  }, []);
+  const applyStreamText = useCallback(
+    (pending, text, { clearPending } = {}) => {
+      if (!text) return;
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== pending.sessionId) return s;
+          const hasAssistant = s.messages.some((m) => m.id === pending.tempId);
+          const messages = hasAssistant
+            ? s.messages.map((m) => {
+                if (m.id !== pending.tempId) return m;
+                if (clearPending) {
+                  const { streamId: _s, ...rest } = m;
+                  return { ...rest, content: text };
+                }
+                return { ...m, content: text, streamId: pending.streamId };
+              })
+            : [
+                ...(pending.baseMessages ?? []),
+                {
+                  id: pending.tempId,
+                  role: "assistant",
+                  content: text,
+                  streamId: clearPending ? undefined : pending.streamId,
+                },
+              ];
+          return {
+            ...s,
+            messages,
+            title: s.titleEdited ? s.title : getAutoTitle(messages),
+            updatedAt: Date.now(),
+          };
+        }),
+      );
+      if (clearPending) clearPendingStream();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!hydrated || resumeStartedRef.current) return;
@@ -851,29 +941,48 @@ export default function ChatPage() {
       try {
         let snapshotText = pending.incomingText ?? "";
         try {
-          const res = await fetch(`/api/chat/stream/${pending.streamId}/status`);
+          const res = await fetch(
+            `/api/chat/stream/${pending.streamId}/status`,
+          );
           if (res.ok) {
             const snap = await res.json();
             if (snap.text) snapshotText = snap.text;
             if (snap.done) {
               applyStreamText(pending, snapshotText, { clearPending: true });
-              setStreamingIds((prev) => { const next = new Set(prev); next.delete(pending.sessionId); return next; });
+              setStreamingIds((prev) => {
+                const next = new Set(prev);
+                next.delete(pending.sessionId);
+                return next;
+              });
               return;
             }
             if (snapshotText) applyStreamText(pending, snapshotText);
           }
-        } catch { }
+        } catch {}
 
-        await onStreamRef.current?.(pending.sessionId, pending.baseMessages ?? [], selectedModel, {
-          resume: { ...pending, mode: "reconnect", incomingText: snapshotText, displayedLen: snapshotText.length },
-        });
+        await onStreamRef.current?.(
+          pending.sessionId,
+          pending.baseMessages ?? [],
+          selectedModel,
+          {
+            resume: {
+              ...pending,
+              mode: "reconnect",
+              incomingText: snapshotText,
+              displayedLen: snapshotText.length,
+            },
+          },
+        );
       } catch {
         clearPendingStream();
         setSessions((prev) =>
           prev.map((s) => {
             if (s.id !== pending.sessionId) return s;
-            return { ...s, messages: s.messages.filter((m) => m.id !== pending.tempId) };
-          })
+            return {
+              ...s,
+              messages: s.messages.filter((m) => m.id !== pending.tempId),
+            };
+          }),
         );
         setStreamingIds((prev) => {
           const next = new Set(prev);
@@ -897,9 +1006,13 @@ export default function ChatPage() {
         if (snap.text) applyStreamText(pending, snap.text);
         if (snap.done) {
           applyStreamText(pending, snap.text, { clearPending: true });
-          setStreamingIds((prev) => { const next = new Set(prev); next.delete(pending.sessionId); return next; });
+          setStreamingIds((prev) => {
+            const next = new Set(prev);
+            next.delete(pending.sessionId);
+            return next;
+          });
         }
-      } catch { }
+      } catch {}
     })();
   }, [activeId, hydrated, applyStreamText]);
 
@@ -911,7 +1024,7 @@ export default function ChatPage() {
         if (s.id !== sid) return s;
         const next = typeof updater === "function" ? updater(s) : updater;
         return { ...s, ...next, updatedAt: Date.now() };
-      })
+      }),
     );
   }, []);
 
@@ -920,8 +1033,13 @@ export default function ChatPage() {
       prev.map((s) => {
         if (s.id !== sid) return s;
         const title = s.titleEdited ? s.title : getAutoTitle(msgs);
-        return { ...s, messages: msgs, title, updatedAt: bumpUpdated ? Date.now() : s.updatedAt };
-      })
+        return {
+          ...s,
+          messages: msgs,
+          title,
+          updatedAt: bumpUpdated ? Date.now() : s.updatedAt,
+        };
+      }),
     );
   }, []);
 
@@ -942,13 +1060,24 @@ export default function ChatPage() {
       let pendingTimer = null;
       let bgFlushTimer = null;
 
-      const shouldAnimate = () => streamLiveRef.current.get(sessionId) === true && activeIdRef.current === sessionId;
+      const shouldAnimate = () =>
+        streamLiveRef.current.get(sessionId) === true &&
+        activeIdRef.current === sessionId;
 
-      const showFullText = () => { displayedLen = incomingText.length; setAssistantContent(incomingText); };
-      const flushDisplay = () => { if (shouldAnimate()) return; showFullText(); };
+      const showFullText = () => {
+        displayedLen = incomingText.length;
+        setAssistantContent(incomingText);
+      };
+      const flushDisplay = () => {
+        if (shouldAnimate()) return;
+        showFullText();
+      };
       const scheduleFlushDisplay = () => {
         if (bgFlushTimer) return;
-        bgFlushTimer = setTimeout(() => { bgFlushTimer = null; if (!shouldAnimate()) flushDisplay(); }, 250);
+        bgFlushTimer = setTimeout(() => {
+          bgFlushTimer = null;
+          if (!shouldAnimate()) flushDisplay();
+        }, 250);
       };
 
       const finalizeFull = () => {
@@ -963,8 +1092,13 @@ export default function ChatPage() {
               const { streamId: _sid, ...rest } = m;
               return { ...rest, content: incomingText };
             });
-            return { ...s, messages: msgs, title: s.titleEdited ? s.title : getAutoTitle(msgs), updatedAt: Date.now() };
-          })
+            return {
+              ...s,
+              messages: msgs,
+              title: s.titleEdited ? s.title : getAutoTitle(msgs),
+              updatedAt: Date.now(),
+            };
+          }),
         );
         pendingSnapshotRef.current = null;
         clearPendingStream();
@@ -977,26 +1111,49 @@ export default function ChatPage() {
         setSessions((prev) =>
           prev.map((s) => {
             if (s.id !== sessionId) return s;
-            const msgs = s.messages.map((m) => (m.id === tempId ? { ...m, content } : m));
-            return { ...s, messages: msgs, title: s.titleEdited ? s.title : getAutoTitle(msgs), updatedAt: Date.now() };
-          })
+            const msgs = s.messages.map((m) =>
+              m.id === tempId ? { ...m, content } : m,
+            );
+            return {
+              ...s,
+              messages: msgs,
+              title: s.titleEdited ? s.title : getAutoTitle(msgs),
+              updatedAt: Date.now(),
+            };
+          }),
         );
         clearPendingStream();
       };
 
       if (isResume) streamLiveRef.current.set(sessionId, false);
-      else streamLiveRef.current.set(sessionId, activeIdRef.current === sessionId);
+      else
+        streamLiveRef.current.set(sessionId, activeIdRef.current === sessionId);
 
       const syncPending = () => {
-        if (streamEnded && displayedLen >= incomingText.length) { pendingSnapshotRef.current = null; clearPendingStream(); return; }
-        pendingSnapshotRef.current = { streamId, sessionId, tempId, baseMessages, incomingText, displayedLen, streamEnded };
+        if (streamEnded && displayedLen >= incomingText.length) {
+          pendingSnapshotRef.current = null;
+          clearPendingStream();
+          return;
+        }
+        pendingSnapshotRef.current = {
+          streamId,
+          sessionId,
+          tempId,
+          baseMessages,
+          incomingText,
+          displayedLen,
+          streamEnded,
+        };
         savePendingStream(pendingSnapshotRef.current);
       };
       syncPending();
 
       const schedulePendingSync = () => {
         if (pendingTimer) return;
-        pendingTimer = setTimeout(() => { pendingTimer = null; syncPending(); }, 150);
+        pendingTimer = setTimeout(() => {
+          pendingTimer = null;
+          syncPending();
+        }, 150);
       };
 
       setStreamingIds((prev) => new Set(prev).add(sessionId));
@@ -1007,9 +1164,16 @@ export default function ChatPage() {
         setSessions((prev) =>
           prev.map((s) =>
             s.id === sessionId
-              ? { ...s, messages: [...baseMessages, { id: tempId, role: "assistant", content: "", streamId }], updatedAt: Date.now() }
-              : s
-          )
+              ? {
+                  ...s,
+                  messages: [
+                    ...baseMessages,
+                    { id: tempId, role: "assistant", content: "", streamId },
+                  ],
+                  updatedAt: Date.now(),
+                }
+              : s,
+          ),
         );
       } else {
         setSessions((prev) =>
@@ -1017,10 +1181,22 @@ export default function ChatPage() {
             if (s.id !== sessionId) return s;
             const hasAssistant = s.messages.some((m) => m.id === tempId);
             const messages = hasAssistant
-              ? s.messages.map((m) => (m.id === tempId ? { ...m, content: initialAssistantContent } : m))
-              : [...baseMessages, { id: tempId, role: "assistant", content: initialAssistantContent, streamId }];
+              ? s.messages.map((m) =>
+                  m.id === tempId
+                    ? { ...m, content: initialAssistantContent }
+                    : m,
+                )
+              : [
+                  ...baseMessages,
+                  {
+                    id: tempId,
+                    role: "assistant",
+                    content: initialAssistantContent,
+                    streamId,
+                  },
+                ];
             return { ...s, messages, updatedAt: Date.now() };
-          })
+          }),
         );
       }
 
@@ -1029,9 +1205,15 @@ export default function ChatPage() {
           setSessions((prev) =>
             prev.map((s) =>
               s.id === sessionId
-                ? { ...s, messages: s.messages.map((m) => (m.id === tempId ? { ...m, content, streamId } : m)), updatedAt: shouldAnimate() ? Date.now() : s.updatedAt }
-                : s
-            )
+                ? {
+                    ...s,
+                    messages: s.messages.map((m) =>
+                      m.id === tempId ? { ...m, content, streamId } : m,
+                    ),
+                    updatedAt: shouldAnimate() ? Date.now() : s.updatedAt,
+                  }
+                : s,
+            ),
           );
           schedulePendingSync();
         };
@@ -1039,7 +1221,12 @@ export default function ChatPage() {
         else startTransition(apply);
       };
 
-      const stopTypewriter = () => { if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; } };
+      const stopTypewriter = () => {
+        if (typeTimer) {
+          clearTimeout(typeTimer);
+          typeTimer = null;
+        }
+      };
 
       streamAbortRef.current.set(sessionId, () => {
         if (aborted) return;
@@ -1054,31 +1241,50 @@ export default function ChatPage() {
         if (aborted) return;
         if (!shouldAnimate()) {
           if (displayedLen < incomingText.length) showFullText();
-          if (!streamEnded) { typeTimer = setTimeout(runTypewriterTick, 80); return; }
+          if (!streamEnded) {
+            typeTimer = setTimeout(runTypewriterTick, 80);
+            return;
+          }
           typeTimer = null;
           finalizeFull();
           return;
         }
         if (displayedLen < incomingText.length) {
-          displayedLen = Math.min(displayedLen + TYPEWRITER_CHARS_PER_TICK, incomingText.length);
+          displayedLen = Math.min(
+            displayedLen + TYPEWRITER_CHARS_PER_TICK,
+            incomingText.length,
+          );
           setAssistantContent(incomingText.slice(0, displayedLen));
           typeTimer = setTimeout(runTypewriterTick, TYPEWRITER_MS);
           return;
         }
-        if (!streamEnded) { typeTimer = setTimeout(runTypewriterTick, TYPEWRITER_MS); return; }
+        if (!streamEnded) {
+          typeTimer = setTimeout(runTypewriterTick, TYPEWRITER_MS);
+          return;
+        }
         typeTimer = null;
         finalizeFull();
       };
 
-      const startTypewriter = () => { if (!typeTimer) runTypewriterTick(); };
+      const startTypewriter = () => {
+        if (!typeTimer) runTypewriterTick();
+      };
 
-      const waitForTypewriter = () => new Promise((resolve) => {
-        const check = () => {
-          if (streamEnded && displayedLen >= incomingText.length && typeTimer === null) { resolve(); return; }
-          setTimeout(check, 40);
-        };
-        check();
-      });
+      const waitForTypewriter = () =>
+        new Promise((resolve) => {
+          const check = () => {
+            if (
+              streamEnded &&
+              displayedLen >= incomingText.length &&
+              typeTimer === null
+            ) {
+              resolve();
+              return;
+            }
+            setTimeout(check, 40);
+          };
+          check();
+        });
 
       try {
         if (shouldAnimate()) startTypewriter();
@@ -1086,22 +1292,33 @@ export default function ChatPage() {
         if (resume?.mode !== "typewriter-only") {
           const isReconnect = resume?.mode === "reconnect";
           const response = await fetch(
-            isReconnect ? `/api/chat/stream/${streamId}?offset=${incomingText.length}` : "/api/chat",
+            isReconnect
+              ? `/api/chat/stream/${streamId}?offset=${incomingText.length}`
+              : "/api/chat",
             isReconnect
               ? { method: "GET", signal: abortController.signal }
               : {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ messages: baseMessages, streamId, model }),
-                signal: abortController.signal,
-              }
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    messages: baseMessages,
+                    streamId,
+                    model,
+                  }),
+                  signal: abortController.signal,
+                },
           );
 
           if (!response.ok) {
-            if (isReconnect && response.status === 404 && incomingText) { streamEnded = true; syncPending(); }
-            else {
+            if (isReconnect && response.status === 404 && incomingText) {
+              streamEnded = true;
+              syncPending();
+            } else {
               let message = `Request failed (${response.status})`;
-              try { const body = await response.json(); if (body?.error) message = body.error; } catch { }
+              try {
+                const body = await response.json();
+                if (body?.error) message = body.error;
+              } catch {}
               throw new Error(message);
             }
           } else {
@@ -1111,15 +1328,25 @@ export default function ChatPage() {
               const { done, value } = await reader.read();
               if (done) break;
               const chunk = decoder.decode(value, { stream: true });
-              const errIdx = chunk.indexOf('\x02');
-              if (errIdx !== -1) { incomingText += chunk.slice(0, errIdx); throw new Error(chunk.slice(errIdx + 1).trim() || 'Stream failed'); }
+              const errIdx = chunk.indexOf("\x02");
+              if (errIdx !== -1) {
+                incomingText += chunk.slice(0, errIdx);
+                throw new Error(
+                  chunk.slice(errIdx + 1).trim() || "Stream failed",
+                );
+              }
               incomingText += chunk;
               scheduleFlushDisplay();
               schedulePendingSync();
             }
             const tail = decoder.decode();
-            const tailErrIdx = tail.indexOf('\x02');
-            if (tailErrIdx !== -1) { incomingText += tail.slice(0, tailErrIdx); throw new Error(tail.slice(tailErrIdx + 1).trim() || 'Stream failed'); }
+            const tailErrIdx = tail.indexOf("\x02");
+            if (tailErrIdx !== -1) {
+              incomingText += tail.slice(0, tailErrIdx);
+              throw new Error(
+                tail.slice(tailErrIdx + 1).trim() || "Stream failed",
+              );
+            }
             incomingText += tail;
             scheduleFlushDisplay();
           }
@@ -1129,27 +1356,73 @@ export default function ChatPage() {
 
         if (!aborted) {
           if (shouldAnimate()) await waitForTypewriter();
-          else { showFullText(); finalizeFull(); }
-        } else { finalizePartial(); }
+          else {
+            showFullText();
+            finalizeFull();
+          }
+        } else {
+          finalizePartial();
+        }
       } catch (err) {
         stopTypewriter();
-        if (aborted || err?.name === "AbortError") { finalizePartial(); return; }
+        if (aborted || err?.name === "AbortError") {
+          finalizePartial();
+          return;
+        }
         const message = err?.message || "";
         if (message.startsWith("RATE_LIMIT:")) {
           const limitedModel = message.split(":")[1];
           addRateLimitedModel(limitedModel);
-          const available = AVAILABLE_MODELS.filter((m) => !rateLimitedModels.has(m.id) && m.id !== limitedModel);
+          const limitedLabel =
+            AVAILABLE_MODELS.find((m) => m.id === limitedModel)?.label ||
+            limitedModel;
+          toast.error(`${limitedLabel} rate limit reached`, {
+            id: limitedModel,
+          });
+
+          const available = AVAILABLE_MODELS.filter(
+            (m) => !rateLimitedModels.has(m.id) && m.id !== limitedModel,
+          );
           if (available.length > 0) {
             const nextModel = available[0].id;
+            const nextLabel =
+              AVAILABLE_MODELS.find((m) => m.id === nextModel)?.label ||
+              nextModel;
             updateSelectedModel(nextModel);
-            try { await onStream(sessionId, baseMessages, nextModel); }
-            catch (retryErr) {
-              if (retryErr?.message?.startsWith("RATE_LIMIT:")) addRateLimitedModel(retryErr.message.split(":")[1]);
+            toast.info(`Switched to ${nextLabel}`, { id: nextModel });
+            try {
+              await onStream(sessionId, baseMessages, nextModel);
+            } catch (retryErr) {
+              if (retryErr?.message?.startsWith("RATE_LIMIT:")) {
+                const retryModel = retryErr.message.split(":")[1];
+                addRateLimitedModel(retryModel);
+                toast.error(
+                  `${AVAILABLE_MODELS.find((m) => m.id === retryModel)?.label || retryModel} also rate limited`,
+                  { id: retryModel },
+                );
+              }
               throw retryErr;
             }
-          } else throw new Error("All models are currently rate limited. Please try again later.");
+          } else {
+            toast.error(
+              "All models are currently rate limited. Please try again later.",
+            );
+            throw new Error("All models are currently rate limited.");
+          }
         } else {
-          if (!isResume) setSessions((prev) => prev.map((s) => s.id === sessionId ? { ...s, messages: s.messages.filter((m) => m.id !== tempId) } : s));
+          toast.error(message || "An unexpected error occurred.");
+          if (!isResume) {
+            setSessions((prev) =>
+              prev.map((s) =>
+                s.id === sessionId
+                  ? {
+                      ...s,
+                      messages: s.messages.filter((m) => m.id !== tempId),
+                    }
+                  : s,
+              ),
+            );
+          }
           clearPendingStream();
           throw err;
         }
@@ -1160,59 +1433,103 @@ export default function ChatPage() {
         streamLiveRef.current.delete(sessionId);
         streamAbortRef.current.delete(sessionId);
         flushDisplay();
-        setStreamingIds((prev) => { const next = new Set(prev); next.delete(sessionId); return next; });
+        setStreamingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(sessionId);
+          return next;
+        });
       }
     },
-    [selectedModel, addRateLimitedModel, updateSelectedModel, rateLimitedModels]
+    [
+      selectedModel,
+      addRateLimitedModel,
+      updateSelectedModel,
+      rateLimitedModels,
+    ],
   );
 
   onStreamRef.current = onStream;
 
-  const stopStream = useCallback((sessionId) => { streamAbortRef.current.get(sessionId)?.(); }, []);
+  const stopStream = useCallback((sessionId) => {
+    streamAbortRef.current.get(sessionId)?.();
+  }, []);
 
   const setFeedback = useCallback((sessionId, msgId, feedback) => {
     setSessions((prev) =>
       prev.map((s) => {
         if (s.id !== sessionId) return s;
-        return { ...s, messages: s.messages.map((m) => (m.id === msgId ? { ...m, feedback: m.feedback === feedback ? null : feedback } : m)) };
-      })
+        return {
+          ...s,
+          messages: s.messages.map((m) =>
+            m.id === msgId
+              ? { ...m, feedback: m.feedback === feedback ? null : feedback }
+              : m,
+          ),
+        };
+      }),
     );
   }, []);
 
-  const regenerate = useCallback(async (sessionId, modelParam) => {
-    const model = modelParam || selectedModel;
-    const session = sessionsRef.current.find((s) => s.id === sessionId);
-    if (!session?.messages.length) return;
-    const msgs = session.messages;
-    let end = msgs.length;
-    if (msgs[end - 1]?.role === "assistant") end -= 1;
-    const base = msgs.slice(0, end);
-    if (!base.length || base[base.length - 1]?.role !== "user") return;
-    stopStream(sessionId);
-    onMessagesChange(sessionId, base);
-    try { await onStream(sessionId, base, model); } catch (err) { if (err?.name !== "AbortError") throw err; }
-  }, [onMessagesChange, onStream, stopStream, selectedModel]);
+  const regenerate = useCallback(
+    async (sessionId, modelParam) => {
+      const model = modelParam || selectedModel;
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!session?.messages.length) return;
+      const msgs = session.messages;
+      let end = msgs.length;
+      if (msgs[end - 1]?.role === "assistant") end -= 1;
+      const base = msgs.slice(0, end);
+      if (!base.length || base[base.length - 1]?.role !== "user") return;
+      stopStream(sessionId);
+      onMessagesChange(sessionId, base);
+      try {
+        await onStream(sessionId, base, model);
+      } catch (err) {
+        if (err?.name !== "AbortError") throw err;
+      }
+    },
+    [onMessagesChange, onStream, stopStream, selectedModel],
+  );
 
-  const editUserMessage = useCallback(async (sessionId, msgId, newContent, modelParam) => {
-    const model = modelParam || selectedModel;
-    const session = sessionsRef.current.find((s) => s.id === sessionId);
-    if (!session) return;
-    const idx = session.messages.findIndex((m) => m.id === msgId);
-    if (idx < 0) return;
-    const base = [...session.messages.slice(0, idx), { ...session.messages[idx], content: newContent }];
-    stopStream(sessionId);
-    onMessagesChange(sessionId, base, { bumpUpdated: true });
-    await onStream(sessionId, base, model);
-  }, [onMessagesChange, onStream, stopStream, selectedModel]);
+  const editUserMessage = useCallback(
+    async (sessionId, msgId, newContent, modelParam) => {
+      const model = modelParam || selectedModel;
+      const session = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!session) return;
+      const idx = session.messages.findIndex((m) => m.id === msgId);
+      if (idx < 0) return;
+      const base = [
+        ...session.messages.slice(0, idx),
+        { ...session.messages[idx], content: newContent },
+      ];
+      stopStream(sessionId);
+      onMessagesChange(sessionId, base, { bumpUpdated: true });
+      await onStream(sessionId, base, model);
+    },
+    [onMessagesChange, onStream, stopStream, selectedModel],
+  );
 
-  const renameSession = useCallback((sid, title) => {
-    const trimmed = title.trim() || "New chat";
-    updateSession(sid, { title: trimmed, titleEdited: true });
-  }, [updateSession]);
+  const renameSession = useCallback(
+    (sid, title) => {
+      const trimmed = title.trim() || "New chat";
+      updateSession(sid, { title: trimmed, titleEdited: true });
+    },
+    [updateSession],
+  );
 
-  const startEdit = (id, title) => { setEditingId(id); setDraftTitle(title); };
-  const commitEdit = () => { if (editingId) renameSession(editingId, draftTitle); setEditingId(null); setDraftTitle(""); };
-  const cancelEdit = () => { setEditingId(null); setDraftTitle(""); };
+  const startEdit = (id, title) => {
+    setEditingId(id);
+    setDraftTitle(title);
+  };
+  const commitEdit = () => {
+    if (editingId) renameSession(editingId, draftTitle);
+    setEditingId(null);
+    setDraftTitle("");
+  };
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraftTitle("");
+  };
 
   const createChat = useCallback(() => {
     const s = fresh();
@@ -1227,7 +1544,10 @@ export default function ChatPage() {
     if (!id) return;
     setSessions((prev) => {
       const next = prev.filter((s) => s.id !== id);
-      if (next.length === 0) { setActiveId(null); return []; }
+      if (next.length === 0) {
+        setActiveId(null);
+        return [];
+      }
       if (activeIdRef.current === id) setActiveId(next[0].id);
       return next;
     });
@@ -1235,16 +1555,25 @@ export default function ChatPage() {
     if (editingId === id) cancelEdit();
   };
 
-  const switchChat = useCallback((id) => { setActiveId(id); setSidebarOpen(false); }, []);
+  const switchChat = useCallback((id) => {
+    setActiveId(id);
+    setSidebarOpen(false);
+  }, []);
 
-  const sortedSessions = [...sessions].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+  const sortedSessions = [...sessions].sort(
+    (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
+  );
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-neutral-200/70 dark:border-white/6 px-4 py-2.5">
         <div>
-          <p className="text-sm font-semibold text-neutral-900 dark:text-white/90">Chats</p>
-          <p className="text-xs text-neutral-500 dark:text-white/35">Recent conversations</p>
+          <p className="text-sm font-semibold text-neutral-900 dark:text-white/90">
+            Chats
+          </p>
+          <p className="text-xs text-neutral-500 dark:text-white/35">
+            Recent conversations
+          </p>
         </div>
         <button
           type="button"
@@ -1293,7 +1622,11 @@ export default function ChatPage() {
       </aside>
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} aria-hidden />
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden
+          />
           <aside className="relative z-10 flex w-[min(20rem,88vw)] flex-col border-r border-neutral-200/70 bg-white shadow-2xl dark:border-white/6 dark:bg-[#0a0a0a]">
             <div className="flex justify-end px-3 pt-3">
               <button
@@ -1319,18 +1652,27 @@ export default function ChatPage() {
           </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-neutral-900 dark:text-white/90">
-              {active ? (active.title === "New chat" ? "New conversation" : active.title) : "No conversation"}
+              {active
+                ? active.title === "New chat"
+                  ? "New conversation"
+                  : active.title
+                : "No conversation"}
             </p>
             <p className="truncate text-xs text-neutral-500 dark:text-white/40">
               {active
-                ? (AVAILABLE_MODELS.find((m) => m.id === selectedModel)?.label || selectedModel) +
-                (streamingIds.has(activeId) ? " · responding..." : "")
+                ? (AVAILABLE_MODELS.find((m) => m.id === selectedModel)
+                    ?.label || selectedModel) +
+                  (streamingIds.has(activeId) ? " · responding..." : "")
                 : "Start a new chat"}
             </p>
           </div>
           {active && (
             <div className="hidden md:block">
-              <ModelSelect selectedModel={selectedModel} onModelChange={updateSelectedModel} rateLimitedModels={rateLimitedModels} />
+              <ModelSelect
+                selectedModel={selectedModel}
+                onModelChange={updateSelectedModel}
+                rateLimitedModels={rateLimitedModels}
+              />
             </div>
           )}
           <Link
@@ -1375,8 +1717,12 @@ export default function ChatPage() {
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-200 dark:bg-white/6 ring-1 ring-neutral-300 dark:ring-white/6">
               <Zap className="h-5 w-5 text-neutral-500 dark:text-white/45" />
             </div>
-            <p className="text-lg font-medium tracking-tight text-neutral-800 dark:text-white/85">No conversations yet</p>
-            <p className="mt-1.5 text-xs text-neutral-500 dark:text-white/30">Create a new chat to get started</p>
+            <p className="text-lg font-medium tracking-tight text-neutral-800 dark:text-white/85">
+              No conversations yet
+            </p>
+            <p className="mt-1.5 text-xs text-neutral-500 dark:text-white/30">
+              Create a new chat to get started
+            </p>
             <button
               onClick={createChat}
               className="mt-6 flex items-center gap-2 rounded-lg bg-neutral-900 dark:bg-white px-4 py-2 text-sm font-medium text-white dark:text-black transition hover:bg-neutral-800 dark:hover:bg-white/90"
@@ -1386,25 +1732,37 @@ export default function ChatPage() {
           </div>
         )}
       </main>
-      <AlertDialog open={Boolean(deleteTargetId)} onOpenChange={(open) => !open && setDeleteTargetId(null)}>
+      <AlertDialog
+        open={Boolean(deleteTargetId)}
+        onOpenChange={(open) => !open && setDeleteTargetId(null)}
+      >
         <AlertDialogContent className="border-neutral-200 dark:border-white/10 bg-white dark:bg-[#161616] text-neutral-900 dark:text-white">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this chat?</AlertDialogTitle>
             <AlertDialogDescription className="text-neutral-500 dark:text-white/50">
-              This removes the conversation from your history on this device. It cannot be undone.
+              This removes the conversation from your history on this device. It
+              cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="border-neutral-200 dark:border-white/10 bg-transparent text-neutral-600 dark:text-white/70 hover:bg-neutral-100 dark:hover:bg-white/5 hover:text-neutral-900 dark:hover:text-white">
               Cancel
             </AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} className="bg-red-600 text-white hover:bg-red-500">
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-red-600 text-white hover:bg-red-500"
+            >
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Toaster position="bottom-right" toastOptions={{ duration: 6000 }} />
+      <Toaster
+        richColors
+        closeButton
+        position="bottom-right"
+        toastOptions={{ duration: 6000 }}
+      />{" "}
     </div>
   );
 }
