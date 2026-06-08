@@ -48,6 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
@@ -61,8 +62,8 @@ const STORAGE_SESSIONS = "nothify_v3_sessions";
 const STORAGE_ACTIVE = "nothify_v3_active";
 const STORAGE_PENDING = "nothify_pending_stream";
 const PENDING_MAX_AGE_MS = 15 * 60 * 1000;
-const TYPEWRITER_MS = 16;
-const TYPEWRITER_CHARS_PER_TICK = 4;
+const TYPEWRITER_MS = 10;
+const TYPEWRITER_CHARS_PER_TICK = 6;
 const STORAGE_SELECTED_MODEL = "nothify_selected_model";
 const MAX_INPUT_LENGTH = 2000;
 
@@ -74,21 +75,6 @@ const AVAILABLE_MODELS = [
   },
   { id: "groq/compound", label: "Groq Compound (may hit size limits)" },
 ];
-
-const CURSOR_STYLES = `
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-.cursor-blink {
-  animation: blink 1s step-end infinite;
-  display: inline-block;
-  width: 0.6em;
-  height: 1em;
-  vertical-align: text-bottom;
-  background: currentColor;
-}
-`;
 
 const loadSessions = () => {
   if (typeof window === "undefined") return null;
@@ -283,7 +269,9 @@ function MessageBody({ content, linkClass, showCursor }) {
       >
         {displayContent}
       </ReactMarkdown>
-      {showCursor && <span className="cursor-blink ml-0.5" />}
+      {showCursor && (
+        <span className="ml-0.5 inline-block h-[1em] w-[0.6em] bg-current align-text-bottom animate-pulse" />
+      )}
     </>
   );
 }
@@ -515,6 +503,7 @@ function ChatPane({
   onFeedback,
   onModelChange,
   rateLimitedModels,
+  chatMode,
 }) {
   const endRef = useRef(null);
   const scrollRef = useRef(null);
@@ -570,7 +559,9 @@ function ChatPane({
     const nextMessages = [...messages, userMessage];
     onMessagesChange(sessionId, nextMessages, { bumpUpdated: true });
     try {
-      await onStream(sessionId, nextMessages, selectedModel);
+      await onStream(sessionId, nextMessages, selectedModel, undefined, {
+        chatMode,
+      });
     } catch (err) {
       toast.error(err.message || "Failed to get response");
     }
@@ -602,7 +593,6 @@ function ChatPane({
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: CURSOR_STYLES }} />
       <div
         ref={scrollRef}
         className="flex-1 overflow-y-auto overscroll-contain scroll-smooth"
@@ -760,7 +750,11 @@ function ChatPane({
                   submit();
                 }
               }}
-              placeholder="Message Nothify..."
+              placeholder={
+                chatMode === "nothify"
+                  ? "Ask about Nothify..."
+                  : "Message Nothify..."
+              }
               rows={1}
               maxLength={MAX_INPUT_LENGTH}
               className="max-h-32 min-h-5 flex-1 resize-none bg-transparent py-1 text-sm leading-6 text-neutral-900 placeholder:text-neutral-500 focus:outline-none dark:text-white/90 dark:placeholder:text-white/25"
@@ -825,6 +819,7 @@ export default function ChatPage() {
     );
   });
   const [rateLimitedModels, setRateLimitedModels] = useState(() => new Set());
+  const [chatMode, setChatMode] = useState("nothify");
   const router = useRouter();
 
   const sessionsRef = useRef(sessions);
@@ -964,14 +959,8 @@ export default function ChatPage() {
           pending.sessionId,
           pending.baseMessages ?? [],
           selectedModel,
-          {
-            resume: {
-              ...pending,
-              mode: "reconnect",
-              incomingText: snapshotText,
-              displayedLen: snapshotText.length,
-            },
-          },
+          undefined,
+          { chatMode },
         );
       } catch {
         clearPendingStream();
@@ -991,7 +980,7 @@ export default function ChatPage() {
         });
       }
     })();
-  }, [hydrated, applyStreamText, selectedModel]);
+  }, [hydrated, applyStreamText, selectedModel, chatMode]);
 
   useEffect(() => {
     if (!hydrated || !activeId) return;
@@ -1044,7 +1033,7 @@ export default function ChatPage() {
   }, []);
 
   const onStream = useCallback(
-    async (sessionId, baseMessages, modelParam, options = {}) => {
+    async (sessionId, baseMessages, modelParam, options = {}, extra) => {
       const model = modelParam || selectedModel;
       const resume = options.resume ?? null;
       const streamId = resume?.streamId ?? crypto.randomUUID();
@@ -1052,6 +1041,7 @@ export default function ChatPage() {
       const isResume = Boolean(resume);
       const abortController = new AbortController();
       let aborted = false;
+      const mode = extra?.chatMode ?? chatMode;
 
       let incomingText = resume?.incomingText ?? "";
       let displayedLen = resume?.displayedLen ?? 0;
@@ -1077,7 +1067,7 @@ export default function ChatPage() {
         bgFlushTimer = setTimeout(() => {
           bgFlushTimer = null;
           if (!shouldAnimate()) flushDisplay();
-        }, 250);
+        }, 80);
       };
 
       const finalizeFull = () => {
@@ -1242,7 +1232,7 @@ export default function ChatPage() {
         if (!shouldAnimate()) {
           if (displayedLen < incomingText.length) showFullText();
           if (!streamEnded) {
-            typeTimer = setTimeout(runTypewriterTick, 80);
+            typeTimer = setTimeout(runTypewriterTick, 60);
             return;
           }
           typeTimer = null;
@@ -1281,7 +1271,7 @@ export default function ChatPage() {
               resolve();
               return;
             }
-            setTimeout(check, 40);
+            setTimeout(check, 30);
           };
           check();
         });
@@ -1304,6 +1294,7 @@ export default function ChatPage() {
                     messages: baseMessages,
                     streamId,
                     model,
+                    chatMode: mode,
                   }),
                   signal: abortController.signal,
                 },
@@ -1391,7 +1382,9 @@ export default function ChatPage() {
             updateSelectedModel(nextModel);
             toast.info(`Switched to ${nextLabel}`, { id: nextModel });
             try {
-              await onStream(sessionId, baseMessages, nextModel);
+              await onStream(sessionId, baseMessages, nextModel, undefined, {
+                chatMode: mode,
+              });
             } catch (retryErr) {
               if (retryErr?.message?.startsWith("RATE_LIMIT:")) {
                 const retryModel = retryErr.message.split(":")[1];
@@ -1445,6 +1438,7 @@ export default function ChatPage() {
       addRateLimitedModel,
       updateSelectedModel,
       rateLimitedModels,
+      chatMode,
     ],
   );
 
@@ -1483,12 +1477,12 @@ export default function ChatPage() {
       stopStream(sessionId);
       onMessagesChange(sessionId, base);
       try {
-        await onStream(sessionId, base, model);
+        await onStream(sessionId, base, model, undefined, { chatMode });
       } catch (err) {
         if (err?.name !== "AbortError") throw err;
       }
     },
-    [onMessagesChange, onStream, stopStream, selectedModel],
+    [onMessagesChange, onStream, stopStream, selectedModel, chatMode],
   );
 
   const editUserMessage = useCallback(
@@ -1504,9 +1498,9 @@ export default function ChatPage() {
       ];
       stopStream(sessionId);
       onMessagesChange(sessionId, base, { bumpUpdated: true });
-      await onStream(sessionId, base, model);
+      await onStream(sessionId, base, model, undefined, { chatMode });
     },
-    [onMessagesChange, onStream, stopStream, selectedModel],
+    [onMessagesChange, onStream, stopStream, selectedModel, chatMode],
   );
 
   const renameSession = useCallback(
@@ -1542,6 +1536,7 @@ export default function ChatPage() {
   const confirmDelete = () => {
     const id = deleteTargetId;
     if (!id) return;
+    stopStream(id);
     setSessions((prev) => {
       const next = prev.filter((s) => s.id !== id);
       if (next.length === 0) {
@@ -1696,6 +1691,19 @@ export default function ChatPage() {
           <ThemeToggle />
         </header>
 
+        <div className="flex justify-center border-b border-neutral-200/70 dark:border-white/6 bg-white dark:bg-[#0a0a0a] px-4 py-2">
+          <Tabs value={chatMode} onValueChange={setChatMode}>
+            <TabsList className="h-8">
+              <TabsTrigger value="nothify" className="text-xs px-3">
+                Nothify
+              </TabsTrigger>
+              <TabsTrigger value="general" className="text-xs px-3">
+                General
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
         {active ? (
           <ChatPane
             key={active.id}
@@ -1711,6 +1719,7 @@ export default function ChatPage() {
             onFeedback={setFeedback}
             onModelChange={updateSelectedModel}
             rateLimitedModels={rateLimitedModels}
+            chatMode={chatMode}
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-6 text-center">
@@ -1762,7 +1771,7 @@ export default function ChatPage() {
         closeButton
         position="bottom-right"
         toastOptions={{ duration: 6000 }}
-      />{" "}
+      />
     </div>
   );
 }
