@@ -6,6 +6,8 @@
   AI-powered agent for autonomous 404 page generation and GitHub integration.
 </p>
 
+[![skills.sh](https://skills.sh/b/AbhiVarde/nothify-skill)](https://skills.sh/AbhiVarde/nothify-skill)
+
 ## Overview
 
 Nothify is an intelligent agent that analyzes Next.js repositories, generates custom 404 error pages matching your project's tech stack, and automatically creates pull requests on GitHub. No manual configuration required. Works with single repos and monorepos.
