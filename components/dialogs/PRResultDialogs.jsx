@@ -99,26 +99,36 @@ export function PRSuccessDialog({ prResult, onClose }) {
             </CommitRow>
           )}
 
-          {prResult.targetFile && !prResult.errorTargetFile && (
-            <CommitRow icon={File} label="File">
-              <Mono asLink href={prResult.pr_url}>
-                {prResult.targetFile}
-              </Mono>
-            </CommitRow>
-          )}
-
-          {prResult.targetFile && prResult.errorTargetFile && (
-            <CommitRow icon={File} label="Files">
-              <div className="space-y-1">
+          {prResult.targetFile &&
+            !prResult.errorTargetFile &&
+            !prResult.loadingTargetFile && (
+              <CommitRow icon={File} label="File">
                 <Mono asLink href={prResult.pr_url}>
                   {prResult.targetFile}
                 </Mono>
-                <Mono asLink href={prResult.pr_url}>
-                  {prResult.errorTargetFile}
-                </Mono>
-              </div>
-            </CommitRow>
-          )}
+              </CommitRow>
+            )}
+
+          {prResult.targetFile &&
+            (prResult.errorTargetFile || prResult.loadingTargetFile) && (
+              <CommitRow icon={File} label="Files">
+                <div className="space-y-1">
+                  <Mono asLink href={prResult.pr_url}>
+                    {prResult.targetFile}
+                  </Mono>
+                  {prResult.errorTargetFile && (
+                    <Mono asLink href={prResult.pr_url}>
+                      {prResult.errorTargetFile}
+                    </Mono>
+                  )}
+                  {prResult.loadingTargetFile && (
+                    <Mono asLink href={prResult.pr_url}>
+                      {prResult.loadingTargetFile}
+                    </Mono>
+                  )}
+                </div>
+              </CommitRow>
+            )}
 
           {prResult.commit && prResult.prevCommit && (
             <CommitRow icon={Upload} label="Pushed to">

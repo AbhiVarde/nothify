@@ -13,6 +13,7 @@ import {
 export function PRConfirmDialog({
   generatedCode,
   generatedError,
+  generatedLoading,
   user,
   needsFork,
   isAuthLoading,
@@ -25,8 +26,24 @@ export function PRConfirmDialog({
 }) {
   const handlePreview = () => {
     const previewData = {
-      code: generatedCode.code,
-      targetFile: generatedCode.targetFile,
+      files: {
+        notFound: {
+          code: generatedCode.code,
+          targetFile: generatedCode.targetFile,
+        },
+        ...(generatedError && {
+          error: {
+            code: generatedError.code,
+            targetFile: generatedError.targetFile,
+          },
+        }),
+        ...(generatedLoading && {
+          loading: {
+            code: generatedLoading.code,
+            targetFile: generatedLoading.targetFile,
+          },
+        }),
+      },
       detection: generatedCode.detection,
       templateName: selectedTemplate,
       theme: selectedTheme,
@@ -40,7 +57,9 @@ export function PRConfirmDialog({
       <AlertDialogContent className="border-neutral-200 dark:border-neutral-800 max-w-2xl">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-neutral-900 dark:text-neutral-100">
-            {generatedError ? "Pages Ready" : "404 Page Ready"}
+            {generatedError || generatedLoading
+              ? "Pages Ready"
+              : "404 Page Ready"}
           </AlertDialogTitle>
         </AlertDialogHeader>
 
@@ -62,6 +81,16 @@ export function PRConfirmDialog({
                 </span>
                 <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono text-neutral-900 dark:text-neutral-100">
                   {generatedError?.targetFile}
+                </code>
+              </div>
+            )}
+            {generatedLoading && (
+              <div className="flex items-center gap-3 px-4 py-2.5">
+                <span className="text-xs text-neutral-400 dark:text-neutral-500 w-20 shrink-0">
+                  loading
+                </span>
+                <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono text-neutral-900 dark:text-neutral-100">
+                  {generatedLoading?.targetFile}
                 </code>
               </div>
             )}
@@ -108,14 +137,13 @@ export function PRConfirmDialog({
             </div>
           )}
 
-          {/* Preview button */}
           <Button
             onClick={handlePreview}
             variant="outline"
             className="w-full border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100"
           >
             <Eye className="w-4 h-4" />
-            Preview 404
+            Preview
           </Button>
         </div>
 

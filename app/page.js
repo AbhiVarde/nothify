@@ -22,6 +22,7 @@ import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -49,39 +50,56 @@ import { NotNextJsDialog } from "@/components/dialogs/NotNextJsDialog";
 import { PrivateAuthDialog } from "@/components/dialogs/PrivateAuthDialog";
 import { PRConfirmDialog } from "@/components/dialogs/PRConfirmDialog";
 
+const FEATURE_CHIPS = [
+  "Auto-Detects Stack",
+  "App & Pages Router",
+  "Tailwind, MUI, shadcn/ui",
+  "404, Error & Loading Pages",
+  "Monorepo Support",
+  "Auto PR Creation",
+];
+
+const githubRepoRegex = /^https?:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/;
+
 export default function Home() {
   const router = useRouter();
+  const inputRef = useRef(null);
+  const selectedMonorepoAppRef = useRef(null);
+
+  // auth + repo browsing
   const [url, setUrl] = useState("");
   const [isValid, setIsValid] = useState(false);
   const [repoStatus, setRepoStatus] = useState(null);
   const [user, setUser] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
-  const inputRef = useRef(null);
-
   const [repos, setRepos] = useState([]);
   const [selectedRepo, setSelectedRepo] = useState("");
   const [isRepoLoading, setIsRepoLoading] = useState(false);
+
+  // template + theme
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [selectedTheme, setSelectedTheme] = useState("dark");
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
 
+  // generation state
   const [repoData, setRepoData] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [generatedCode, setGeneratedCode] = useState(null);
   const [generatedError, setGeneratedError] = useState(null);
+  const [generatedLoading, setGeneratedLoading] = useState(null);
   const [generateBoth, setGenerateBoth] = useState(false);
+  const [generateLoading, setGenerateLoading] = useState(false);
   const [prResult, setPrResult] = useState(null);
+
+  // monorepo
   const [monorepoApps, setMonorepoApps] = useState(null);
   const [selectedMonorepoApp, setSelectedMonorepoApp] = useState(null);
-  const selectedMonorepoAppRef = useRef(null);
 
+  // flow control
   const [activeDialog, setActiveDialog] = useState(null);
   const [detectionResult, setDetectionResult] = useState(null);
   const [loaderType, setLoaderType] = useState(null);
-
   const [latestNextVersion, setLatestNextVersion] = useState(null);
-
-  const githubRepoRegex = /^https?:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/;
 
   useEffect(() => {
     checkUser();
@@ -96,23 +114,16 @@ export default function Home() {
   }, [user]);
 
   useEffect(() => {
-    if (repos.length > 0) {
-      const autoSelectRepo = sessionStorage.getItem("nothify_auto_select_repo");
-      if (autoSelectRepo) {
-        sessionStorage.removeItem("nothify_auto_select_repo");
-        const matchingRepo = repos.find((r) => r.full_name === autoSelectRepo);
-        if (matchingRepo) {
-          setSelectedRepo(matchingRepo.full_name);
-        } else {
-          sessionStorage.setItem("nothify_needs_fork", autoSelectRepo);
-        }
-      }
+    if (repos.length === 0) return;
+    const autoSelectRepo = sessionStorage.getItem("nothify_auto_select_repo");
+    if (autoSelectRepo) {
+      sessionStorage.removeItem("nothify_auto_select_repo");
+      const match = repos.find((r) => r.full_name === autoSelectRepo);
+      if (match) setSelectedRepo(match.full_name);
+      else sessionStorage.setItem("nothify_needs_fork", autoSelectRepo);
     }
-  }, [repos]);
-
-  useEffect(() => {
     const pendingDialog = sessionStorage.getItem("nothify_pending_dialog");
-    if (pendingDialog && repos.length > 0) {
+    if (pendingDialog) {
       sessionStorage.removeItem("nothify_pending_dialog");
       setActiveDialog("pr_confirm");
     }
@@ -121,48 +132,40 @@ export default function Home() {
   const checkUser = async () => {
     try {
       const currentUser = await authService.getCurrentUser();
-      if (currentUser) {
-        setUser(currentUser);
-        await authService.handleOAuthCallback();
+      if (!currentUser) return;
 
-        const isNewLogin = sessionStorage.getItem("nothify_pending_dialog");
-        if (isNewLogin) {
-          toast.success("Connected to GitHub successfully");
-        }
+      setUser(currentUser);
+      await authService.handleOAuthCallback();
 
-        const pendingPR = sessionStorage.getItem("nothify_pending_pr");
-        if (pendingPR) {
-          try {
-            const state = JSON.parse(pendingPR);
-            sessionStorage.removeItem("nothify_pending_pr");
-
-            setUrl(state.url);
-            setRepoData(state.repoData);
-            setDetectionResult(state.detectionResult);
-            setGeneratedCode(state.generatedCode);
-            setSelectedTemplate(state.selectedTemplate);
-            setSelectedTheme(state.selectedTheme);
-            setIsValid(true);
-            setRepoStatus(state.repoStatus);
-
-            const fullUrl = state.url.startsWith("https://")
-              ? state.url
-              : `https://${state.url}`;
-            const match = fullUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
-
-            if (match) {
-              const [, owner, repo] = match;
-              const repoFullName = `${owner}/${repo}`;
-              sessionStorage.setItem("nothify_auto_select_repo", repoFullName);
-              sessionStorage.setItem("nothify_pending_dialog", "pr_confirm");
-            }
-
-            setActiveDialog("pr_confirm");
-          } catch (err) {
-            console.error("Error restoring state:", err);
-          }
-        }
+      if (sessionStorage.getItem("nothify_pending_dialog")) {
+        toast.success("Connected to GitHub successfully");
       }
+
+      const pendingPR = sessionStorage.getItem("nothify_pending_pr");
+      if (!pendingPR) return;
+
+      const state = JSON.parse(pendingPR);
+      sessionStorage.removeItem("nothify_pending_pr");
+
+      setUrl(state.url);
+      setRepoData(state.repoData);
+      setDetectionResult(state.detectionResult);
+      setGeneratedCode(state.generatedCode);
+      setSelectedTemplate(state.selectedTemplate);
+      setSelectedTheme(state.selectedTheme);
+      setIsValid(true);
+      setRepoStatus(state.repoStatus);
+
+      const fullUrl = state.url.startsWith("https://")
+        ? state.url
+        : `https://${state.url}`;
+      const match = fullUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
+      if (match) {
+        const repoFullName = `${match[1]}/${match[2]}`;
+        sessionStorage.setItem("nothify_auto_select_repo", repoFullName);
+        sessionStorage.setItem("nothify_pending_dialog", "pr_confirm");
+      }
+      setActiveDialog("pr_confirm");
     } catch (error) {
       console.error("Error checking user:", error);
     }
@@ -172,25 +175,57 @@ export default function Home() {
     try {
       setIsRepoLoading(true);
       const token = await authService.getGitHubToken();
-      if (!token) {
-        toast.error("Failed to get GitHub token");
-        return;
-      }
+      if (!token) return toast.error("Failed to get GitHub token");
 
       const res = await fetch("/api/github/repos", {
         headers: { Authorization: `Bearer ${token}` },
       });
-
       if (!res.ok) throw new Error("Failed to fetch repositories");
-
-      const data = await res.json();
-      setRepos(data);
+      setRepos(await res.json());
     } catch (error) {
       console.error("Repo fetch error:", error);
       toast.error("Failed to load repositories");
     } finally {
       setIsRepoLoading(false);
     }
+  };
+
+  const resetGeneration = () => {
+    setSelectedTemplate(null);
+    setSelectedTheme("dark");
+    setActiveDialog(null);
+    setGeneratedCode(null);
+    setGeneratedError(null);
+    setGeneratedLoading(null);
+    setPrResult(null);
+    setDetectionResult(null);
+    setMonorepoApps(null);
+    setSelectedMonorepoApp(null);
+  };
+
+  // shared: given tree/packageJson, run full detection + branch the UI state
+  const runDetection = (tree, packageJson, subAppPath = null) => {
+    const detector = new RepoDetector(tree, packageJson, subAppPath);
+
+    const monoapps = detector.detectMonorepoApps();
+    if (monoapps) {
+      setMonorepoApps(monoapps);
+      setSelectedMonorepoApp(null);
+      setShowTemplateSelector(false);
+      setActiveDialog(null);
+      return { status: "monorepo" };
+    }
+
+    if (!detector.isNextJs()) {
+      setRepoStatus("not_nextjs");
+      setShowTemplateSelector(false);
+      setActiveDialog("not_nextjs");
+      return { status: "not_nextjs" };
+    }
+
+    const result = detector.detect();
+    setDetectionResult(result);
+    return { status: "ok", result };
   };
 
   const validateAndCheckRepo = async (repoUrl) => {
@@ -206,8 +241,7 @@ export default function Home() {
       return;
     }
 
-    const match = fullUrl.match(githubRepoRegex);
-    const [, owner, repo] = match;
+    const [, owner, repo] = fullUrl.match(githubRepoRegex);
 
     try {
       const token = user ? await authService.getGitHubToken() : null;
@@ -223,11 +257,11 @@ export default function Home() {
         setRepoData(null);
         setShowTemplateSelector(false);
         setActiveDialog(null);
-        if (response.status === 404) {
-          toast.error("Repository not found");
-        } else {
-          toast.error("Failed to validate repository");
-        }
+        toast.error(
+          response.status === 404
+            ? "Repository not found"
+            : "Failed to validate repository",
+        );
         return;
       }
 
@@ -235,23 +269,8 @@ export default function Home() {
       setRepoStatus(data.status);
       setRepoData(data);
 
-      const detector = new RepoDetector(data.tree, data.packageJson);
-
-      const monoapps = detector.detectMonorepoApps();
-      if (monoapps) {
-        setMonorepoApps(monoapps);
-        setSelectedMonorepoApp(null);
-        setShowTemplateSelector(false);
-        setActiveDialog(null);
-        return;
-      }
-
-      if (!detector.isNextJs()) {
-        setRepoStatus("not_nextjs");
-        setShowTemplateSelector(false);
-        setActiveDialog("not_nextjs");
-        return;
-      }
+      const { status } = runDetection(data.tree, data.packageJson);
+      if (status !== "ok") return;
 
       if (data.status === "private" && !user) {
         setActiveDialog("private_auth");
@@ -277,31 +296,14 @@ export default function Home() {
     else if (val.startsWith("http://")) val = val.substring(7);
 
     setUrl(val);
-    setSelectedTemplate(null);
-    setSelectedTheme("dark");
-    setActiveDialog(null);
-    setGeneratedCode(null);
-    setGeneratedError(null);
-    setPrResult(null);
-    setDetectionResult(null);
-    setMonorepoApps(null);
-    setSelectedMonorepoApp(null);
-
+    resetGeneration();
     await validateAndCheckRepo(val);
   };
 
   const handleRepoSelect = async (repoFullName) => {
     setSelectedRepo(repoFullName);
     setIsValid(true);
-    setSelectedTemplate(null);
-    setSelectedTheme("dark");
-    setActiveDialog(null);
-    setGeneratedCode(null);
-    setGeneratedError(null);
-    setPrResult(null);
-    setDetectionResult(null);
-    setMonorepoApps(null);
-    setSelectedMonorepoApp(null);
+    resetGeneration();
 
     try {
       const [owner, repo] = repoFullName.split("/");
@@ -311,32 +313,14 @@ export default function Home() {
         `/api/github/tree?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`,
         { headers: { Authorization: `Bearer ${token}` } },
       );
-
       if (!response.ok) throw new Error("Failed to fetch repository");
 
       const data = await response.json();
       setRepoStatus(data.status);
       setRepoData(data);
 
-      const detector = new RepoDetector(data.tree, data.packageJson);
-
-      const monoapps = detector.detectMonorepoApps();
-      if (monoapps) {
-        setMonorepoApps(monoapps);
-        setSelectedMonorepoApp(null);
-        setShowTemplateSelector(false);
-        setActiveDialog(null);
-        return;
-      }
-
-      if (!detector.isNextJs()) {
-        setRepoStatus("not_nextjs");
-        setShowTemplateSelector(false);
-        setActiveDialog("not_nextjs");
-        return;
-      }
-
-      setShowTemplateSelector(true);
+      const { status } = runDetection(data.tree, data.packageJson);
+      if (status === "ok") setShowTemplateSelector(true);
     } catch (error) {
       console.error("Error fetching repo:", error);
       setRepoStatus("error");
@@ -356,7 +340,6 @@ export default function Home() {
     }
 
     const steps = ["Analyzing repository structure..."];
-
     if (!detector.isNextJs()) {
       return [
         ...steps,
@@ -366,7 +349,6 @@ export default function Home() {
     }
 
     steps.push("✓ Next.js framework detected", "Identifying router type...");
-
     const router = detector.detectRouter();
     if (!router) {
       return [
@@ -380,15 +362,13 @@ export default function Home() {
       router === "app" ? "✓ App Router detected" : "✓ Pages Router detected",
     );
     steps.push("Checking language configuration...");
-
-    const lang = detector.detectLanguage();
     steps.push(
-      lang === "ts" ? "✓ TypeScript detected" : "✓ JavaScript detected",
+      detector.detectLanguage() === "ts"
+        ? "✓ TypeScript detected"
+        : "✓ JavaScript detected",
     );
     steps.push("Scanning CSS framework...");
-
-    const css = detector.detectCSSFramework();
-    steps.push(css ? `✓ ${css} detected` : "✓ Plain CSS detected");
+    steps.push(`✓ ${detector.detectCSSFramework()} detected`);
     steps.push("Detecting existing 404 page...");
 
     const existing = detector.checkExisting404();
@@ -406,16 +386,22 @@ export default function Home() {
     ];
   };
 
-  const generateCode = async (detection) => {
-    if (!selectedTemplate) {
-      console.error("No template selected");
-      return;
-    }
+  const callGenerateApi = (endpoint, detection) =>
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        template: selectedTemplate,
+        theme: selectedTheme,
+        detection,
+      }),
+    });
 
+  const generateCode = async (detection) => {
+    if (!selectedTemplate) return console.error("No template selected");
     if (detection.error) {
-      console.error("Detection error:", detection.error);
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      inputRef.current?.removeAttribute("readonly");
       return;
     }
 
@@ -423,48 +409,67 @@ export default function Home() {
       const template = templates.find((t) => t.id === selectedTemplate);
       if (!template) throw new Error("Template not found");
 
-      const [notFoundResponse, errorResponse] = await Promise.all([
-        fetch("/api/generate-404", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            template: selectedTemplate,
-            theme: selectedTheme,
-            detection,
-            templateCode: template.component.toString(),
-          }),
-        }),
-        generateBoth && detection.errorTargetFile
-          ? fetch("/api/generate-error", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                template: selectedTemplate,
-                theme: selectedTheme,
-                detection,
-                templateCode: template.component.toString(),
-              }),
-            })
-          : Promise.resolve(null),
-      ]);
-
+      // 404 is required — run first, must succeed
+      const notFoundResponse = await callGenerateApi(
+        "/api/generate-404",
+        detection,
+        template,
+      );
       if (!notFoundResponse.ok) throw new Error("Failed to generate 404 code");
+      setGeneratedCode(await notFoundResponse.json());
 
-      const notFoundData = await notFoundResponse.json();
-      setGeneratedCode(notFoundData);
+      // error.tsx — optional, sequential, non-blocking on failure
+      if (generateBoth && detection.errorTargetFile) {
+        try {
+          const errorResponse = await callGenerateApi(
+            "/api/generate-error",
+            detection,
+            template,
+          );
+          if (errorResponse.ok) {
+            setGeneratedError(await errorResponse.json());
+          } else {
+            const errBody = await errorResponse.json().catch(() => null);
+            toast.warning(
+              `Skipped error.tsx — ${errBody?.details?.split(".")[0] || "generation failed"}`,
+            );
+          }
+        } catch (err) {
+          toast.warning("Skipped error.tsx — " + err.message);
+        }
+      }
 
-      if (errorResponse?.ok) {
-        const errorData = await errorResponse.json();
-        setGeneratedError(errorData);
+      // loading.tsx — optional, sequential, non-blocking on failure
+      if (generateLoading && detection.loadingTargetFile) {
+        try {
+          const loadingResponse = await callGenerateApi(
+            "/api/generate-loading",
+            detection,
+            template,
+          );
+          if (loadingResponse.ok) {
+            setGeneratedLoading(await loadingResponse.json());
+          } else {
+            const errBody = await loadingResponse.json().catch(() => null);
+            toast.warning(
+              `Skipped loading.tsx — ${errBody?.details?.split(".")[0] || "generation failed"}`,
+            );
+          }
+        } catch (err) {
+          toast.warning("Skipped loading.tsx — " + err.message);
+        }
       }
 
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      setLoaderType(null);
+      inputRef.current?.removeAttribute("readonly");
       setActiveDialog("pr_confirm");
     } catch (error) {
       console.error("Error generating code:", error);
+      toast.error("Failed to generate 404 page: " + error.message);
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      setLoaderType(null);
+      inputRef.current?.removeAttribute("readonly");
     }
   };
 
@@ -474,28 +479,26 @@ export default function Home() {
     setShowTemplateSelector(false);
     setIsProcessing(true);
     setLoaderType("initial_detection");
-    if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
+    inputRef.current?.setAttribute("readonly", "readonly");
   };
 
   const handleInitialDetectionComplete = () => {
     if (!repoData) return;
 
     const activeApp = selectedMonorepoAppRef.current || selectedMonorepoApp;
-    const subPkg =
-      activeApp && repoData.subPackageJsons?.[activeApp]
-        ? repoData.subPackageJsons[activeApp]
-        : repoData.packageJson;
+    const subPkg = activeApp
+      ? (repoData.subPackageJsons?.[activeApp] ?? repoData.packageJson)
+      : repoData.packageJson;
 
     const detector = new RepoDetector(repoData.tree, subPkg, activeApp);
     const result = detector.detect();
-
     setDetectionResult(result);
 
     if (result.error || !result.router) {
       setIsProcessing(false);
       setLoaderType(null);
       setActiveDialog("not_nextjs");
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      inputRef.current?.removeAttribute("readonly");
       return;
     }
 
@@ -503,9 +506,9 @@ export default function Home() {
       setLoaderType(null);
       setActiveDialog("overwrite_confirm");
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      inputRef.current?.removeAttribute("readonly");
     } else {
-      setLoaderType(null);
+      setLoaderType("generating");
       generateCode(result);
     }
   };
@@ -514,27 +517,21 @@ export default function Home() {
     setActiveDialog(null);
     setIsProcessing(true);
     setLoaderType("overwrite_generation");
-    if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
+    inputRef.current?.setAttribute("readonly", "readonly");
   };
 
   const handleOverwriteComplete = () => {
     setLoaderType(null);
-
     if (!detectionResult) {
-      console.error("No detection result available");
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      inputRef.current?.removeAttribute("readonly");
       return;
     }
-
-    setTimeout(() => {
-      generateCode(detectionResult);
-    }, 100);
+    setTimeout(() => generateCode(detectionResult), 100);
   };
 
   const handleDownloadCode = () => {
     if (!generatedCode) return;
-
     const blob = new Blob([generatedCode.code], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -549,7 +546,6 @@ export default function Home() {
 
   const handleCreatePR = async () => {
     if (!generatedCode) return;
-
     setActiveDialog(null);
     setIsProcessing(true);
     setLoaderType("pr_creation");
@@ -568,11 +564,8 @@ export default function Home() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ owner, repo, token }),
         });
-
         if (!forkResponse.ok) throw new Error("Failed to fork repository");
-
-        const forkData = await forkResponse.json();
-        owner = forkData.owner.login;
+        owner = (await forkResponse.json()).owner.login;
         sessionStorage.removeItem("nothify_needs_fork");
       }
 
@@ -586,16 +579,16 @@ export default function Home() {
           targetFile: generatedCode.targetFile,
           errorCode: generatedError?.code || null,
           errorTargetFile: generatedError?.targetFile || null,
+          loadingCode: generatedLoading?.code || null,
+          loadingTargetFile: generatedLoading?.targetFile || null,
           token,
           templateName: template?.name || selectedTemplate,
           theme: selectedTheme,
         }),
       });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to create PR");
-      }
+      if (!response.ok)
+        throw new Error((await response.json()).error || "Failed to create PR");
 
       const data = await response.json();
       setPrResult(data);
@@ -614,17 +607,11 @@ export default function Home() {
   };
 
   const handleSubmit = () => {
-    const canSubmit =
-      isValid &&
-      selectedTemplate &&
-      (repoStatus === "public" || (repoStatus === "private" && user));
-
     if (!canSubmit || isProcessing) return;
     if (repoStatus === "private" && !user) return;
-
     setIsProcessing(true);
     setLoaderType("initial_detection");
-    if (inputRef.current) inputRef.current.setAttribute("readonly", "readonly");
+    inputRef.current?.setAttribute("readonly", "readonly");
   };
 
   const handleConnectGitHub = async () => {
@@ -633,18 +620,17 @@ export default function Home() {
       setLoaderType("github_auth");
 
       if (generatedCode && url) {
-        const currentState = {
-          url,
-          repoData,
-          detectionResult,
-          generatedCode,
-          selectedTemplate,
-          selectedTheme,
-          repoStatus,
-        };
         sessionStorage.setItem(
           "nothify_pending_pr",
-          JSON.stringify(currentState),
+          JSON.stringify({
+            url,
+            repoData,
+            detectionResult,
+            generatedCode,
+            selectedTemplate,
+            selectedTheme,
+            repoStatus,
+          }),
         );
       }
 
@@ -668,17 +654,11 @@ export default function Home() {
       setIsValid(false);
       setRepoStatus(null);
       setRepoData(null);
-      setActiveDialog(null);
-      setDetectionResult(null);
-      setGeneratedCode(null);
-      setGeneratedError(null);
-      setPrResult(null);
-      setSelectedTemplate(null);
-      setSelectedTheme("dark");
-      setShowTemplateSelector(false);
       setIsProcessing(false);
       setLoaderType(null);
       setGenerateBoth(false);
+      setGenerateLoading(false);
+      resetGeneration();
       sessionStorage.removeItem("nothify_needs_fork");
       sessionStorage.removeItem("nothify_auto_select_repo");
       sessionStorage.removeItem("nothify_pending_dialog");
@@ -698,7 +678,7 @@ export default function Home() {
       setSelectedTheme("dark");
       setShowTemplateSelector(true);
       setIsProcessing(false);
-      if (inputRef.current) inputRef.current.removeAttribute("readonly");
+      inputRef.current?.removeAttribute("readonly");
     } else if (dialogType === "private_auth" || dialogType === "not_nextjs") {
       if (!user) {
         setUrl("");
@@ -715,49 +695,163 @@ export default function Home() {
 
   const needsForkRequired = () => {
     if (!user) return false;
+    if (sessionStorage.getItem("nothify_needs_fork")) return true;
 
-    const needsForkFlag = sessionStorage.getItem("nothify_needs_fork");
-    if (needsForkFlag) return true;
+    const userGitHubLogin =
+      repos[0]?.full_name.split("/")[0] || user.login || user.name;
 
-    let userGitHubLogin = null;
+    const ownerFrom = (str) => str?.split("/")[0]?.toLowerCase();
 
-    if (repos.length > 0) {
-      userGitHubLogin = repos[0].full_name.split("/")[0];
-    }
-
-    if (!userGitHubLogin) {
-      userGitHubLogin = user.login || user.name;
-    }
-
-    if (selectedRepo) {
-      const [owner] = selectedRepo.split("/");
-      return owner.toLowerCase() !== userGitHubLogin?.toLowerCase();
-    }
+    if (selectedRepo)
+      return ownerFrom(selectedRepo) !== userGitHubLogin?.toLowerCase();
 
     if (url) {
       const fullUrl = url.startsWith("https://") ? url : `https://${url}`;
       const match = fullUrl.match(/github\.com\/([^/]+)/);
-      if (match) {
+      if (match)
         return match[1].toLowerCase() !== userGitHubLogin?.toLowerCase();
-      }
     }
-
     return false;
   };
 
-  const renderErrorToggle = () => (
-    <label className="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400 cursor-pointer select-none">
-      <input
-        type="checkbox"
-        checked={generateBoth}
-        onChange={(e) => setGenerateBoth(e.target.checked)}
-        className="rounded border-neutral-300 dark:border-neutral-700"
+  const renderGenerateOptions = () => {
+    if (!detectionResult) return null;
+    const isAppRouter = detectionResult.router === "app";
+
+    const items = [
+      {
+        key: "404",
+        label: isAppRouter ? "not-found.tsx" : "404.tsx",
+        locked: true,
+        checked: true,
+        overwrite: detectionResult.has404,
+        onToggle: null,
+      },
+      {
+        key: "error",
+        label: isAppRouter ? "error.tsx" : "_error.tsx",
+        locked: false,
+        checked: generateBoth,
+        overwrite: detectionResult.hasError,
+        onToggle: () => setGenerateBoth((v) => !v),
+      },
+      ...(isAppRouter
+        ? [
+            {
+              key: "loading",
+              label: "loading.tsx",
+              locked: false,
+              checked: generateLoading,
+              overwrite: detectionResult.hasLoading,
+              onToggle: () => setGenerateLoading((v) => !v),
+            },
+          ]
+        : []),
+    ];
+
+    return (
+      <div className="space-y-1.5">
+        <p className="text-xs text-neutral-400 dark:text-neutral-500">
+          {isAppRouter ? "App Router" : "Pages Router"} ·{" "}
+          {detectionResult.language === "ts" ? "TS" : "JS"} ·{" "}
+          {detectionResult.cssFramework}
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {items.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              disabled={item.locked}
+              onClick={item.onToggle ?? undefined}
+              className={`h-6 rounded-full px-2.5 text-[11px] font-medium border transition-colors duration-150 ${
+                item.locked || item.checked
+                  ? "bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 border-transparent"
+                  : "bg-transparent text-neutral-500 dark:text-neutral-400 border-neutral-300 dark:border-neutral-700 hover:border-neutral-400 dark:hover:border-neutral-600"
+              } ${item.locked ? "cursor-default" : "cursor-pointer"}`}
+            >
+              {item.label}
+              {item.overwrite && (item.checked || item.locked) && (
+                <span className="ml-1 opacity-60">· overwrite</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderNextVersionBadge = () =>
+    activeNextVersion &&
+    latestNextVersion && (
+      <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 shrink-0">
+        <span>Next.js {activeNextVersion}</span>
+        <span>·</span>
+        {activeNextVersion === latestNextVersion ? (
+          <span className="text-green-600 dark:text-green-400">up to date</span>
+        ) : (
+          <>
+            <span className="text-amber-600 dark:text-amber-400">
+              {latestNextVersion} available
+            </span>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText("npm install next@latest");
+                toast.success("npm install next@latest copied");
+              }}
+              className="cursor-pointer p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+              title="Copy upgrade command"
+            >
+              <Copy size={12} />
+            </button>
+          </>
+        )}
+      </div>
+    );
+
+  const renderMonorepoSelector = () =>
+    monorepoApps &&
+    !selectedMonorepoApp &&
+    !isProcessing && (
+      <div className="space-y-2">
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          Monorepo detected. Select the Next.js app:
+        </p>
+        <Select
+          onValueChange={(val) => {
+            selectedMonorepoAppRef.current = val;
+            setSelectedMonorepoApp(val);
+            setMonorepoApps(null);
+            setShowTemplateSelector(true);
+          }}
+        >
+          <SelectTrigger className="h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
+            <SelectValue placeholder="Select an app" />
+          </SelectTrigger>
+          <SelectContent>
+            {monorepoApps.map((app) => (
+              <SelectItem key={app} value={app}>
+                {app}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+
+  const renderTemplatePicker = () => (
+    <>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        {renderGenerateOptions()}
+        {renderNextVersionBadge()}
+      </div>
+      <TemplateSelector
+        onSelect={handleTemplateSelect}
+        selectedTemplate={selectedTemplate}
+        selectedTheme={selectedTheme}
+        onThemeChange={setSelectedTheme}
+        onClose={() => setShowTemplateSelector(false)}
       />
-      Also generate{" "}
-      <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded">
-        error.tsx
-      </code>
-    </label>
+    </>
   );
 
   const renderDialogs = () => {
@@ -772,12 +866,12 @@ export default function Home() {
             onCancel={() => handleCancelDialog("overwrite_confirm")}
           />
         );
-
       case "pr_confirm":
         return (
           <PRConfirmDialog
             generatedCode={generatedCode}
             generatedError={generatedError}
+            generatedLoading={generatedLoading}
             user={user}
             needsFork={needsForkRequired()}
             isAuthLoading={isAuthLoading}
@@ -787,6 +881,7 @@ export default function Home() {
               setActiveDialog(null);
               setGeneratedCode(null);
               setGeneratedError(null);
+              setGeneratedLoading(null);
               setSelectedTemplate(null);
               setSelectedTheme("dark");
               setShowTemplateSelector(true);
@@ -798,7 +893,6 @@ export default function Home() {
             onConnectGitHub={handleConnectGitHub}
           />
         );
-
       case "private_auth":
         return (
           <PrivateAuthDialog
@@ -807,7 +901,6 @@ export default function Home() {
             onConnect={handleConnectGitHub}
           />
         );
-
       case "not_nextjs":
         return (
           <NotNextJsDialog
@@ -815,7 +908,6 @@ export default function Home() {
             onClose={() => handleCancelDialog("not_nextjs")}
           />
         );
-
       case "pr_success":
         return prResult && !prResult.error ? (
           <PRSuccessDialog
@@ -823,7 +915,6 @@ export default function Home() {
             onClose={() => setActiveDialog(null)}
           />
         ) : null;
-
       case "pr_error":
         return prResult?.error ? (
           <PRErrorDialog
@@ -831,7 +922,6 @@ export default function Home() {
             onClose={() => setActiveDialog(null)}
           />
         ) : null;
-
       default:
         return null;
     }
@@ -841,61 +931,47 @@ export default function Home() {
     if (!repoData) return null;
 
     const activeApp = selectedMonorepoAppRef.current || selectedMonorepoApp;
-    const loaderPkg =
-      activeApp && repoData.subPackageJsons?.[activeApp]
-        ? repoData.subPackageJsons[activeApp]
-        : repoData.packageJson;
-
+    const loaderPkg = activeApp
+      ? (repoData.subPackageJsons?.[activeApp] ?? repoData.packageJson)
+      : repoData.packageJson;
     const detector = new RepoDetector(repoData.tree, loaderPkg, activeApp);
+
+    const prSteps = (needsFork) => [
+      ...(needsFork ? ["Forking repository to your account..."] : []),
+      "Preparing Pull Request...",
+      "Creating new branch...",
+      "Committing 404 page...",
+      ...(generatedError ? ["Committing error page..."] : []),
+      ...(generatedLoading ? ["Committing loading page..."] : []),
+      "Opening Pull Request...",
+      "✓ Pull Request created successfully",
+    ];
 
     switch (loaderType) {
       case "initial_detection":
         return (
           <AILinearLoader
             steps={generateDetectionSteps(detector, false)}
-            active={true}
+            active
             onDone={handleInitialDetectionComplete}
           />
         );
-
       case "overwrite_generation":
         return (
           <AILinearLoader
             steps={generateDetectionSteps(detector, true)}
-            active={true}
+            active
             onDone={handleOverwriteComplete}
           />
         );
-
       case "pr_creation":
-        const needsForkForLoader = sessionStorage.getItem("nothify_needs_fork");
         return (
           <AILinearLoader
-            steps={
-              needsForkForLoader
-                ? [
-                    "Forking repository to your account...",
-                    "Preparing Pull Request...",
-                    "Creating new branch...",
-                    "Committing 404 page...",
-                    ...(generatedError ? ["Committing error page..."] : []),
-                    "Opening Pull Request...",
-                    "✓ Pull Request created successfully",
-                  ]
-                : [
-                    "Preparing Pull Request...",
-                    "Creating new branch...",
-                    "Committing 404 page...",
-                    ...(generatedError ? ["Committing error page..."] : []),
-                    "Opening Pull Request...",
-                    "✓ Pull Request created successfully",
-                  ]
-            }
-            active={true}
+            steps={prSteps(sessionStorage.getItem("nothify_needs_fork"))}
+            active
             onDone={() => {}}
           />
         );
-
       case "github_auth":
         return (
           <AILinearLoader
@@ -904,11 +980,26 @@ export default function Home() {
               "Authenticating your account...",
               "✓ Redirecting to GitHub",
             ]}
-            active={true}
+            active
             onDone={() => {}}
           />
         );
-
+      case "generating":
+        return (
+          <AILinearLoader
+            steps={[
+              "Preparing component structure...",
+              "Generating 404 page code...",
+              ...(generateBoth ? ["Generating error page code..."] : []),
+              ...(generateLoading
+                ? ["Generating loading skeleton code..."]
+                : []),
+              "✓ All files ready",
+            ]}
+            active
+            onDone={() => {}}
+          />
+        );
       default:
         return null;
     }
@@ -922,6 +1013,22 @@ export default function Home() {
     isValid &&
     selectedTemplate &&
     (repoStatus === "public" || (repoStatus === "private" && user));
+
+  const showUserTemplatePicker =
+    showTemplateSelector &&
+    selectedRepo &&
+    !isProcessing &&
+    !selectedTemplate &&
+    !loaderType;
+
+  const showGuestTemplatePicker =
+    showTemplateSelector &&
+    !user &&
+    isValid &&
+    repoStatus === "public" &&
+    !isProcessing &&
+    !selectedTemplate &&
+    !loaderType;
 
   return (
     <div className="min-h-screen flex flex-col bg-neutral-50 dark:bg-neutral-950 px-4">
@@ -942,32 +1049,16 @@ export default function Home() {
               </h1>
             </div>
 
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 mx-auto leading-relaxed">
-              Autonomous 404 page generator for Next.js repositories. Paste any
-              GitHub repo, choose a template, and Nothify detects your setup,
-              generates the code, and opens a pull request even for repos you
-              don't own.
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
+              Paste a Next.js repo and Nothify detects your stack, generates
+              matching 404, error, and loading pages, then opens a PR.
             </p>
 
-            <div className="flex flex-wrap justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 mx-auto">
-              {[
-                "Auto-Detects Setup",
-                "Next.js Version Check",
-                "App & Pages Router",
-                "TypeScript & JavaScript",
-                "Tailwind · MUI · CSS",
-                "Monorepo Support",
-                "error.tsx Generation",
-                "Smart Overwrite",
-                "Live Code Preview",
-                "Public & Private Repos",
-                "Auto PR Creation",
-                "Fork Support",
-                "Multi-Model AI",
-              ].map((item) => (
+            <div className="flex flex-wrap justify-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+              {FEATURE_CHIPS.map((item) => (
                 <span
                   key={item}
-                  className="rounded-md bg-neutral-100 dark:bg-neutral-800 px-2 py-1 whitespace-nowrap"
+                  className="rounded-full bg-neutral-100 dark:bg-neutral-800 px-2.5 py-1"
                 >
                   {item}
                 </span>
@@ -978,9 +1069,7 @@ export default function Home() {
           <div className="flex flex-col items-center gap-2 text-center text-xs text-neutral-500 dark:text-neutral-400 px-3">
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               <span>Also available as an agent skill</span>
-
               <span className="hidden sm:inline">·</span>
-
               <a
                 href="https://skills.sh/AbhiVarde/nothify-skill"
                 target="_blank"
@@ -990,12 +1079,10 @@ export default function Home() {
                 skills.sh
               </a>
             </div>
-
             <div className="flex w-full max-w-full items-center justify-center gap-2 sm:w-auto">
               <code className="min-w-0 flex-1 overflow-x-auto rounded bg-neutral-100 px-2 py-1 text-[11px] text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300 sm:flex-none sm:text-xs">
                 npx skills add AbhiVarde/nothify-skill
               </code>
-
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(
@@ -1076,82 +1163,8 @@ export default function Home() {
                 </SelectContent>
               </Select>
 
-              {monorepoApps && !selectedMonorepoApp && !isProcessing && (
-                <div className="space-y-2">
-                  <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                    Monorepo detected. Select the Next.js app:
-                  </p>
-                  <Select
-                    onValueChange={(val) => {
-                      selectedMonorepoAppRef.current = val;
-                      setSelectedMonorepoApp(val);
-                      setMonorepoApps(null);
-                      setShowTemplateSelector(true);
-                    }}
-                  >
-                    <SelectTrigger className="h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
-                      <SelectValue placeholder="Select an app" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {monorepoApps.map((app) => (
-                        <SelectItem key={app} value={app}>
-                          {app}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
-              {showTemplateSelector &&
-                selectedRepo &&
-                !isProcessing &&
-                !selectedTemplate &&
-                !loaderType && (
-                  <>
-                    <div className="flex items-center justify-between">
-                      {renderErrorToggle()}
-                      {activeNextVersion && latestNextVersion && (
-                        <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                          <span>Next.js {activeNextVersion}</span>
-                          <span>·</span>
-                          {activeNextVersion === latestNextVersion ? (
-                            <span className="text-green-600 dark:text-green-400">
-                              up to date
-                            </span>
-                          ) : (
-                            <>
-                              <span className="text-amber-600 dark:text-amber-400">
-                                {latestNextVersion} available
-                              </span>
-                              <button
-                                onClick={() => {
-                                  navigator.clipboard.writeText(
-                                    "npm install next@latest",
-                                  );
-                                  toast.success(
-                                    "npm install next@latest copied",
-                                  );
-                                }}
-                                className="cursor-pointer p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-                                title="Copy upgrade command"
-                              >
-                                <Copy size={12} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <TemplateSelector
-                      onSelect={handleTemplateSelect}
-                      selectedTemplate={selectedTemplate}
-                      selectedTheme={selectedTheme}
-                      onThemeChange={setSelectedTheme}
-                      onClose={() => setShowTemplateSelector(false)}
-                    />
-                  </>
-                )}
+              {renderMonorepoSelector()}
+              {showUserTemplatePicker && renderTemplatePicker()}
             </>
           ) : (
             <div className="relative">
@@ -1161,7 +1174,6 @@ export default function Home() {
                   https://
                 </span>
               </div>
-
               <Input
                 ref={inputRef}
                 type="text"
@@ -1176,7 +1188,6 @@ export default function Home() {
                 readOnly={isProcessing}
                 className="h-10 pl-24 pr-12 text-base rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 shadow-none transition-colors focus:border-neutral-400 dark:focus:border-neutral-600 focus:ring-0 cursor-text"
               />
-
               <Button
                 onClick={handleSubmit}
                 type="button"
@@ -1190,82 +1201,8 @@ export default function Home() {
             </div>
           )}
 
-          {monorepoApps && !selectedMonorepoApp && !user && !isProcessing && (
-            <div className="space-y-2">
-              <p className="text-sm text-neutral-600 dark:text-neutral-400">
-                Monorepo detected. Select the Next.js app:
-              </p>
-              <Select
-                onValueChange={(val) => {
-                  selectedMonorepoAppRef.current = val;
-                  setSelectedMonorepoApp(val);
-                  setMonorepoApps(null);
-                  setShowTemplateSelector(true);
-                }}
-              >
-                <SelectTrigger className="h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
-                  <SelectValue placeholder="Select an app" />
-                </SelectTrigger>
-                <SelectContent>
-                  {monorepoApps.map((app) => (
-                    <SelectItem key={app} value={app}>
-                      {app}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {showTemplateSelector &&
-            !user &&
-            isValid &&
-            repoStatus === "public" &&
-            !isProcessing &&
-            !selectedTemplate &&
-            !loaderType && (
-              <>
-                <div className="flex items-center justify-between">
-                  {renderErrorToggle()}
-                  {activeNextVersion && latestNextVersion && (
-                    <div className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                      <span>Next.js {activeNextVersion}</span>
-                      <span>·</span>
-                      {activeNextVersion === latestNextVersion ? (
-                        <span className="text-green-600 dark:text-green-400">
-                          up to date
-                        </span>
-                      ) : (
-                        <>
-                          <span className="text-amber-600 dark:text-amber-400">
-                            {latestNextVersion} available
-                          </span>
-                          <button
-                            onClick={() => {
-                              navigator.clipboard.writeText(
-                                "npm install next@latest",
-                              );
-                              toast.success("npm install next@latest copied");
-                            }}
-                            className="cursor-pointer p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
-                            title="Copy upgrade command"
-                          >
-                            <Copy size={12} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <TemplateSelector
-                  onSelect={handleTemplateSelect}
-                  selectedTemplate={selectedTemplate}
-                  selectedTheme={selectedTheme}
-                  onThemeChange={setSelectedTheme}
-                  onClose={() => setShowTemplateSelector(false)}
-                />
-              </>
-            )}
+          {!user && renderMonorepoSelector()}
+          {showGuestTemplatePicker && renderTemplatePicker()}
 
           {renderLoader()}
           {renderDialogs()}

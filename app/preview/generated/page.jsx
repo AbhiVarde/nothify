@@ -5,14 +5,24 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+const TAB_LABELS = {
+  notFound: "404",
+  error: "Error",
+  loading: "Loading",
+};
+
 export default function PreviewGeneratedPage() {
   const [previewData, setPreviewData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState(null);
 
   useEffect(() => {
     const data = sessionStorage.getItem("nothify_preview_data");
     if (data) {
-      setPreviewData(JSON.parse(data));
+      const parsed = JSON.parse(data);
+      setPreviewData(parsed);
+      const tabs = Object.keys(parsed.files || {});
+      setActiveTab(tabs[0] || null);
       sessionStorage.removeItem("nothify_preview_data");
     }
     setIsLoading(false);
@@ -28,7 +38,7 @@ export default function PreviewGeneratedPage() {
     );
   }
 
-  if (!previewData) {
+  if (!previewData || !activeTab) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 p-4">
         <div className="text-center space-y-4">
@@ -44,16 +54,16 @@ export default function PreviewGeneratedPage() {
     );
   }
 
-  const { code, targetFile, detection, templateName, theme } = previewData;
+  const { files, detection, templateName, theme } = previewData;
+  const tabs = Object.keys(files);
+  const active = files[activeTab];
 
-  let cleanedCode = code
+  const cleanedCode = active.code
     .replace(/['"]use client['"];?\s*/g, "")
     .replace(
       /export default function\s+\w+\s*\(/g,
-      "export default function NotFound(",
+      "export default function Preview(",
     );
-
-  const previewCode = cleanedCode;
 
   const dependencies = {
     react: "latest",
@@ -71,18 +81,18 @@ export default function PreviewGeneratedPage() {
     dependencies["@emotion/styled"] = "latest";
   }
 
-  const files = {
+  const sandpackFiles = {
     "/App.js": {
-      code: previewCode,
+      code: cleanedCode,
       active: true,
     },
     "/index.js": {
       code: `import React from 'react';
 import { createRoot } from 'react-dom/client';
-import NotFound from './App';
+import Preview from './App';
 
 const root = createRoot(document.getElementById('root'));
-root.render(<NotFound />);`,
+root.render(<Preview />);`,
     },
     "/styles.css": {
       code:
@@ -109,7 +119,7 @@ root.render(<NotFound />);`,
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>404 Preview</title>
+    <title>Preview</title>
   </head>
   <body>
     <div id="root"></div>
@@ -138,15 +148,15 @@ root.render(<NotFound />);`,
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950">
       <div className="border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shrink-0">
-        <div className="px-4 sm:px-6 py-3 sm:py-4">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 space-y-2">
           <div className="flex md:hidden items-center justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-1">
               <h1 className="text-base font-semibold truncate">
-                {templateName || "404 Page"}
+                {templateName || "Preview"}
               </h1>
               <div className="flex flex-wrap items-center gap-1 text-xs text-neutral-600 dark:text-neutral-400">
                 <code className="bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono truncate max-w-36">
-                  {targetFile}
+                  {active.targetFile}
                 </code>
                 <span>·</span>
                 <span>
@@ -158,14 +168,15 @@ root.render(<NotFound />);`,
               <X className="w-5 h-5" />
             </Button>
           </div>
+
           <div className="hidden md:flex items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <h1 className="text-lg font-semibold truncate">
-                {templateName || "404 Page"}
+                {templateName || "Preview"}
               </h1>
               <div className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
                 <code className="bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono">
-                  {targetFile}
+                  {active.targetFile}
                 </code>
                 <span>·</span>
                 <span>
@@ -182,8 +193,27 @@ root.render(<NotFound />);`,
               Close
             </Button>
           </div>
+
+          {tabs.length > 1 && (
+            <div className="flex items-center gap-1">
+              {tabs.map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`text-xs px-2.5 py-1 rounded-full transition-colors ${
+                    activeTab === tab
+                      ? "bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900"
+                      : "bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700"
+                  }`}
+                >
+                  {TAB_LABELS[tab] || tab}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
+
       <div className="flex-1 min-h-0 overflow-hidden">
         <style jsx global>{`
           .sp-wrapper,
@@ -217,9 +247,10 @@ root.render(<NotFound />);`,
         `}</style>
 
         <Sandpack
+          key={activeTab}
           template="react"
           theme="auto"
-          files={files}
+          files={sandpackFiles}
           customSetup={{ dependencies }}
           options={sandpackOptions}
         />

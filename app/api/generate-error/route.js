@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createGroq } from "@ai-sdk/groq";
 import { generateText } from "ai";
+import { getTemplateSource } from "@/lib/template-source";
 
 const groq = createGroq({
   apiKey: process.env.GROQ_API_KEY,
@@ -30,7 +31,8 @@ Light theme hex values: background #fafafa, surface #ffffff, border #e5e5e5, pri
 
 export async function POST(request) {
   try {
-    const { template, theme, detection, templateCode } = await request.json();
+    const { template, theme, detection } = await request.json();
+    const templateCode = getTemplateSource(template);
 
     const frameworkInstruction =
       CSS_FRAMEWORK_INSTRUCTIONS[detection.cssFramework] ||
@@ -58,10 +60,11 @@ ACTIVE THEME: "${theme}"
 - Hardcode all styles for the "${theme}" theme only.
 - Do NOT accept a theme prop. Hardcode all colors.
 - Do NOT add theme toggling or conditional theme logic.
+- COLOR RESTRICTION: Use ONLY black, white, and gray/neutral shades. NO red, no colored accents, no colored buttons. Every color value must be black, white, or a neutral gray tone.
 ${
   theme === "dark"
-    ? "- Use dark backgrounds and light text."
-    : "- Use light backgrounds and dark text."
+    ? "- Use dark backgrounds (black/near-black) and light text (white/light gray)."
+    : "- Use light backgrounds (white/near-white) and dark text (black/dark gray)."
 }
 
 DESIGN REFERENCE (base your error page on this 404 template style — ${template}):
@@ -79,6 +82,7 @@ RULES:
 7. Include all necessary imports at the top.
 8. Output clean, production-ready code with no comments.
 9. Return ONLY the component code — nothing else.
+10. STRICT MONOCHROME: every color in the output must be black, white, or a neutral gray. Do not use red, blue, green, or any other hue anywhere — including on buttons, borders, status indicators, or accents.
 
 CRITICAL: The theme is "${theme}" — hardcode it, never use a prop or toggle.`;
 

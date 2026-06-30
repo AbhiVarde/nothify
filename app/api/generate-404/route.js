@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createGroq } from "@ai-sdk/groq";
 import { generateText } from "ai";
+import { getTemplateSource } from "@/lib/template-source";
 
 const groq = createGroq({
   apiKey: process.env.GROQ_API_KEY,
@@ -34,7 +35,8 @@ Set fontFamily: 'monospace' on the root container for terminal-style templates.`
 
 export async function POST(request) {
   try {
-    const { template, theme, detection, templateCode } = await request.json();
+    const { template, theme, detection } = await request.json();
+    const templateCode = getTemplateSource(template);
 
     const frameworkInstruction =
       CSS_FRAMEWORK_INSTRUCTIONS[detection.cssFramework] ||
