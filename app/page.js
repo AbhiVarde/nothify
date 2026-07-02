@@ -73,6 +73,7 @@ export default function Home() {
   const [user, setUser] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
   const [repos, setRepos] = useState([]);
+  const [githubLogin, setGithubLogin] = useState(null);
   const [selectedRepo, setSelectedRepo] = useState("");
   const [isRepoLoading, setIsRepoLoading] = useState(false);
 
@@ -177,11 +178,22 @@ export default function Home() {
       const token = await authService.getGitHubToken();
       if (!token) return toast.error("Failed to get GitHub token");
 
-      const res = await fetch("/api/github/repos", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error("Failed to fetch repositories");
-      setRepos(await res.json());
+      const [reposRes, userRes] = await Promise.all([
+        fetch("/api/github/repos", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch("https://api.github.com/user", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+
+      if (!reposRes.ok) throw new Error("Failed to fetch repositories");
+      setRepos(await reposRes.json());
+
+      if (userRes.ok) {
+        const ghUser = await userRes.json();
+        setGithubLogin(ghUser.login);
+      }
     } catch (error) {
       console.error("Repo fetch error:", error);
       toast.error("Failed to load repositories");
@@ -551,7 +563,7 @@ export default function Home() {
     setLoaderType("pr_creation");
 
     try {
-      const needsFork = sessionStorage.getItem("nothify_needs_fork");
+      const needsFork = needsForkRequired();
       let repoFullName = selectedRepo || url.replace("github.com/", "");
       let [owner, repo] = repoFullName.split("/");
 
@@ -649,6 +661,7 @@ export default function Home() {
       await authService.logout();
       setUser(null);
       setRepos([]);
+      setGithubLogin(null);
       setSelectedRepo("");
       setUrl("");
       setIsValid(false);
@@ -696,20 +709,17 @@ export default function Home() {
   const needsForkRequired = () => {
     if (!user) return false;
     if (sessionStorage.getItem("nothify_needs_fork")) return true;
-
-    const userGitHubLogin =
-      repos[0]?.full_name.split("/")[0] || user.login || user.name;
+    if (!githubLogin) return false; // don't guess before we actually know
 
     const ownerFrom = (str) => str?.split("/")[0]?.toLowerCase();
 
     if (selectedRepo)
-      return ownerFrom(selectedRepo) !== userGitHubLogin?.toLowerCase();
+      return ownerFrom(selectedRepo) !== githubLogin.toLowerCase();
 
     if (url) {
       const fullUrl = url.startsWith("https://") ? url : `https://${url}`;
       const match = fullUrl.match(/github\.com\/([^/]+)/);
-      if (match)
-        return match[1].toLowerCase() !== userGitHubLogin?.toLowerCase();
+      if (match) return match[1].toLowerCase() !== githubLogin.toLowerCase();
     }
     return false;
   };
