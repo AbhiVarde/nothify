@@ -30,7 +30,7 @@ export function ThemeToggle() {
         size="icon"
         className={cn("h-9 w-9", buttonClass)}
       >
-        <Sun className="h-4 w-4" />
+        <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
       </Button>
     );
   }
@@ -40,10 +40,10 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon"
       onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-      className={cn("relative h-9 w-9 cursor-pointer", buttonClass)}
+      className={cn("relative h-8 w-8 cursor-pointer", buttonClass)}
     >
-      <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+      <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+      <Moon className="absolute h-3.5 w-3.5 sm:h-4 sm:w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
       <span className="sr-only">Toggle theme</span>
     </Button>
   );

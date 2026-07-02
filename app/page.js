@@ -7,6 +7,7 @@ import { authService } from "@/lib/auth";
 import { RepoDetector } from "@/lib/repo-detector";
 import { templates } from "@/templates/404";
 import {
+  Check,
   ChevronRight,
   Coffee,
   Copy,
@@ -1094,16 +1095,28 @@ export default function Home() {
                 npx skills add AbhiVarde/nothify-skill
               </code>
               <button
-                onClick={() => {
+                onClick={(e) => {
                   navigator.clipboard.writeText(
                     "npx skills add AbhiVarde/nothify-skill",
                   );
-                  toast.success("Copied");
+                  const btn = e.currentTarget;
+                  const copyIcon = btn.querySelector(".icon-copy");
+                  const checkIcon = btn.querySelector(".icon-check");
+                  copyIcon.classList.add("hidden");
+                  checkIcon.classList.remove("hidden");
+                  setTimeout(() => {
+                    copyIcon.classList.remove("hidden");
+                    checkIcon.classList.add("hidden");
+                  }, 1500);
                 }}
-                className="shrink-0 rounded p-1.5 transition-colors hover:bg-neutral-200 dark:hover:bg-neutral-700"
+                className="shrink-0 rounded p-1.5 cursor-pointer"
                 title="Copy install command"
               >
-                <Copy size={14} />
+                <Copy size={14} className="icon-copy" />
+                <Check
+                  size={14}
+                  className="icon-check hidden text-green-600 dark:text-green-500"
+                />
               </button>
             </div>
           </div>
