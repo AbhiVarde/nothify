@@ -1044,31 +1044,31 @@ export default function Home() {
     <div className="min-h-screen flex flex-col bg-neutral-50 dark:bg-neutral-950 px-4">
       <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-172.5 space-y-4">
-          <div className="my-6 text-center space-y-3">
-            <div className="flex items-center justify-center gap-2">
+          <div className="my-4 sm:my-6 text-center space-y-2 sm:space-y-3 px-4">
+            <div className="flex items-center justify-center gap-1.5 sm:gap-2">
               <Image
                 src="/favicon.ico"
                 alt="Nothify logo"
-                width={32}
-                height={32}
+                width={28}
+                height={28}
                 priority
-                className="dark:invert"
+                className="dark:invert w-6 h-6 sm:w-8 sm:h-8"
               />
-              <h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">
+              <h1 className="text-lg sm:text-xl font-semibold text-neutral-900 dark:text-neutral-100">
                 Nothify
               </h1>
             </div>
 
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 max-w-xs sm:max-w-md mx-auto leading-relaxed">
               Paste a Next.js repo and Nothify detects your stack, generates
               matching 404, error, and loading pages, then opens a PR.
             </p>
 
-            <div className="flex flex-wrap justify-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+            <div className="flex flex-wrap justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs text-neutral-500 dark:text-neutral-400">
               {FEATURE_CHIPS.map((item) => (
                 <span
                   key={item}
-                  className="rounded-full bg-neutral-100 dark:bg-neutral-800 px-2.5 py-1"
+                  className="rounded-full bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 sm:px-2.5 sm:py-1"
                 >
                   {item}
                 </span>
@@ -1109,25 +1109,28 @@ export default function Home() {
           </div>
 
           {user && (
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-2 sm:gap-3">
               <Breadcrumb>
-                <BreadcrumbList className="gap-2">
-                  <BreadcrumbItem className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center">
-                      <User className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
+                <BreadcrumbList className="gap-1.5 sm:gap-2 flex-nowrap">
+                  <BreadcrumbItem className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center shrink-0">
+                      <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-600 dark:text-neutral-400" />
                     </div>
                   </BreadcrumbItem>
-                  <BreadcrumbItem>
-                    <BreadcrumbLink className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer text-sm">
+                  <BreadcrumbItem className="min-w-0">
+                    <BreadcrumbLink className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer text-xs sm:text-sm truncate max-w-20 sm:max-w-none inline-block align-bottom">
                       {user.name || user.email?.split("@")[0] || "User"}
                     </BreadcrumbLink>
                   </BreadcrumbItem>
-                  <BreadcrumbSeparator className="text-neutral-500 dark:text-neutral-600">
+                  <BreadcrumbSeparator className="text-neutral-500 dark:text-neutral-600 shrink-0">
                     &gt;
                   </BreadcrumbSeparator>
-                  <BreadcrumbItem>
-                    <BreadcrumbPage className="text-neutral-900 dark:text-neutral-100 text-sm">
-                      Select Repository
+                  <BreadcrumbItem className="shrink-0">
+                    <BreadcrumbPage className="text-neutral-900 dark:text-neutral-100 text-xs sm:text-sm">
+                      <span className="hidden sm:inline">
+                        Select Repository
+                      </span>
+                      <span className="sm:hidden">Repository</span>
                     </BreadcrumbPage>
                   </BreadcrumbItem>
                 </BreadcrumbList>
@@ -1136,9 +1139,9 @@ export default function Home() {
                 onClick={handleLogout}
                 variant="ghost"
                 size="sm"
-                className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100"
+                className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 shrink-0 h-8 w-8 sm:h-9 sm:w-9 p-0"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </Button>
             </div>
           )}
@@ -1146,24 +1149,29 @@ export default function Home() {
           {user ? (
             <>
               <Select value={selectedRepo} onValueChange={handleRepoSelect}>
-                <SelectTrigger className="h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800">
-                  <div className="flex items-center gap-2">
-                    <Github className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
-                    <SelectValue placeholder="Select a GitHub repository" />
+                <SelectTrigger className="h-9 sm:h-10 bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800 text-sm">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Github className="w-4 h-4 text-neutral-600 dark:text-neutral-400 shrink-0" />
+                    <SelectValue
+                      placeholder="Select a repository"
+                      className="truncate"
+                    />
                   </div>
                 </SelectTrigger>
                 <SelectContent className="max-h-70">
                   {isRepoLoading && (
-                    <div className="px-3 py-2 text-sm text-neutral-500 dark:text-neutral-400">
+                    <div className="px-3 py-2 text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
                       Loading repositories…
                     </div>
                   )}
                   {repos.map((repo) => (
                     <SelectItem key={repo.id} value={repo.full_name}>
-                      <div className="flex items-center justify-between w-full">
-                        <span>{repo.full_name}</span>
+                      <div className="flex items-center justify-between w-full gap-2 min-w-0">
+                        <span className="truncate text-xs sm:text-sm">
+                          {repo.full_name}
+                        </span>
                         {repo.private && (
-                          <span className="ml-2 text-xs text-neutral-400 dark:text-neutral-500">
+                          <span className="text-[10px] sm:text-xs text-neutral-400 dark:text-neutral-500 shrink-0">
                             Private
                           </span>
                         )}
@@ -1178,16 +1186,16 @@ export default function Home() {
             </>
           ) : (
             <div className="relative">
-              <div className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 items-center gap-2 text-neutral-400 pointer-events-none">
-                <Globe className="w-4 h-4 text-neutral-400 dark:text-neutral-500" />
-                <span className="text-base text-neutral-400 dark:text-neutral-500">
+              <div className="absolute left-3 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1.5 text-neutral-400 pointer-events-none">
+                <Globe className="w-4 h-4 text-neutral-400 dark:text-neutral-500 shrink-0" />
+                <span className="text-sm text-neutral-400 dark:text-neutral-500 whitespace-nowrap">
                   https://
                 </span>
               </div>
               <Input
                 ref={inputRef}
                 type="text"
-                placeholder="github.com/username/repository"
+                placeholder="github.com/user/repo"
                 value={url}
                 onChange={handleInputChange}
                 onKeyDown={(e) => {
@@ -1196,7 +1204,7 @@ export default function Home() {
                 }}
                 disabled={isProcessing}
                 readOnly={isProcessing}
-                className="h-10 pl-24 pr-12 text-base rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 shadow-none transition-colors focus:border-neutral-400 dark:focus:border-neutral-600 focus:ring-0 cursor-text"
+                className="h-10 pl-22 pr-11 text-sm rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 shadow-none transition-colors focus:border-neutral-400 dark:focus:border-neutral-600 focus:ring-0 cursor-text"
               />
               <Button
                 onClick={handleSubmit}
@@ -1204,9 +1212,9 @@ export default function Home() {
                 size="icon-sm"
                 variant={canSubmit ? "default" : "outline"}
                 disabled={!canSubmit || isProcessing}
-                className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer h-7 w-7"
               >
-                <CornerDownLeft className="w-4 h-4" />
+                <CornerDownLeft className="w-3.5 h-3.5" />
               </Button>
             </div>
           )}
@@ -1219,15 +1227,15 @@ export default function Home() {
         </div>
       </div>
 
-      <footer className="mt-8 pb-6">
-        <div className="text-center text-sm text-neutral-500 dark:text-neutral-400 space-y-2">
+      <footer className="mt-6 pb-4 px-4">
+        <div className="text-center text-[11px] sm:text-sm text-neutral-500 dark:text-neutral-400 space-y-1 sm:space-y-2 leading-relaxed">
           <p>
             Built with&nbsp;
             <a
               href="https://appwrite.io"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
             >
               Appwrite
             </a>
@@ -1236,7 +1244,7 @@ export default function Home() {
               href="https://ui.shadcn.com"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
             >
               shadcn/ui
             </a>
@@ -1245,7 +1253,7 @@ export default function Home() {
               href="https://groq.com"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
             >
               Groq
             </a>
@@ -1254,7 +1262,7 @@ export default function Home() {
               href="https://vercel.com/docs/ai"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
             >
               Vercel AI SDK
             </a>
@@ -1265,7 +1273,7 @@ export default function Home() {
               href="https://vercel.com"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
             >
               Vercel
             </a>
@@ -1274,7 +1282,7 @@ export default function Home() {
               href="https://x.com/varde_abhi"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
             >
               Abhi Varde
             </a>
@@ -1285,7 +1293,7 @@ export default function Home() {
               href="https://syncui.design"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
             >
               Sync UI
             </a>
@@ -1294,34 +1302,34 @@ export default function Home() {
         </div>
       </footer>
 
-      <div className="fixed top-4 right-4 z-50 flex items-center gap-2 text-sm text-muted-foreground rounded-full bg-neutral-100/80 dark:bg-white/5 backdrop-blur-sm px-2.5 py-1">
+      <div className="fixed top-3 right-3 sm:top-4 sm:right-4 z-50 flex items-center gap-1 sm:gap-2 text-sm text-muted-foreground rounded-full bg-neutral-100/80 dark:bg-white/5 backdrop-blur-sm px-2 py-1 sm:px-2.5">
         <a
           href="https://github.com/sponsors/AbhiVarde"
           target="_blank"
           rel="noopener noreferrer"
-          className="group flex items-center gap-1 transition-colors hover:text-foreground"
+          className="group flex items-center gap-1 transition-colors hover:text-foreground px-1 sm:px-0"
         >
-          <Heart className="h-4 w-4" />
+          <Heart className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           <span className="hidden sm:inline">Sponsor</span>
-          <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
+          <ChevronRight className="hidden sm:inline-block h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
         </a>
         <a
           href="https://buymeacoffee.com/abhivarde9h"
           target="_blank"
           rel="noopener noreferrer"
-          className="group flex items-center gap-1 transition-colors hover:text-foreground"
+          className="group flex items-center gap-1 transition-colors hover:text-foreground px-1 sm:px-0"
         >
-          <Coffee className="h-4 w-4" />
+          <Coffee className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           <span className="hidden sm:inline">Coffee</span>
-          <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
+          <ChevronRight className="hidden sm:inline-block h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
         </a>
         <button
           onClick={() => router.push("/chat")}
-          className="group flex items-center gap-1 transition-colors hover:text-foreground bg-transparent border-0 cursor-pointer"
+          className="group flex items-center gap-1 transition-colors hover:text-foreground bg-transparent border-0 cursor-pointer px-1 sm:px-0"
         >
-          <WandSparkles className="h-4 w-4" />
+          <WandSparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           <span className="hidden sm:inline">Ask AI</span>
-          <ChevronRight className="h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
+          <ChevronRight className="hidden sm:inline-block h-4 w-4 translate-x-0 transition-transform duration-200 group-hover:translate-x-1" />
         </button>
         <ThemeToggle />
       </div>
