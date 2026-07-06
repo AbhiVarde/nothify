@@ -68,12 +68,12 @@ const STORAGE_SELECTED_MODEL = "nothify_selected_model";
 const MAX_INPUT_LENGTH = 2000;
 
 const AVAILABLE_MODELS = [
+  { id: "groq/compound", label: "Groq Compound (may hit size limits)" },
   { id: "groq/compound-mini", label: "Groq Compound Mini" },
   {
-    id: "meta-llama/llama-4-scout-17b-16e-instruct",
-    label: "Llama 4 Scout 17B (Long Context)",
+    id: "openai/gpt-oss-120b",
+    label: "GPT-OSS 120B (Long Context)",
   },
-  { id: "groq/compound", label: "Groq Compound (may hit size limits)" },
 ];
 
 const loadSessions = () => {

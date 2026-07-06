@@ -1,17 +1,8 @@
 import { NextResponse } from "next/server";
-import { createGroq } from "@ai-sdk/groq";
 import { generateText } from "ai";
 import { getTemplateSource } from "@/lib/template-source";
 
-const groq = createGroq({
-  apiKey: process.env.GROQ_API_KEY,
-});
-
-const MODELS = [
-  "groq/compound",
-  "groq/compound-mini",
-  "meta-llama/llama-4-scout-17b-16e-instruct",
-];
+const MODELS = ["groq/compound", "groq/compound-mini", "openai/gpt-oss-120b"];
 
 const CSS_FRAMEWORK_INSTRUCTIONS = {
   tailwind: "Use Tailwind CSS utility classes for all styling.",
@@ -90,7 +81,7 @@ CRITICAL: The theme is "${theme}" — hardcode it, never use a prop or toggle.`;
     for (const model of MODELS) {
       try {
         const { text } = await generateText({
-          model: groq(model),
+          model: model,
           prompt,
           temperature: 0.2,
           maxTokens: 4000,
