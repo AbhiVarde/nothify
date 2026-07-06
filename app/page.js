@@ -1270,14 +1270,14 @@ export default function Home() {
             >
               Groq
             </a>
-            &nbsp;·&nbsp;powered by&nbsp;
+            &nbsp;·&nbsp;routed via&nbsp;
             <a
-              href="https://vercel.com/docs/ai"
+              href="https://vercel.com/docs/ai-gateway"
               target="_blank"
               rel="noreferrer"
               className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
             >
-              Vercel AI SDK
+              AI Gateway
             </a>
           </p>
           <p>
