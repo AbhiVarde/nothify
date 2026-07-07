@@ -557,6 +557,51 @@ export default function Home() {
     toast.success("Code downloaded successfully");
   };
 
+  const handlePreview = async () => {
+    if (!generatedCode) return;
+
+    const previewWindow = window.open("", "_blank");
+
+    try {
+      const activeApp = selectedMonorepoAppRef.current || selectedMonorepoApp;
+      const repoFullName = selectedRepo || url.replace("github.com/", "");
+      const [owner, repo] = repoFullName.split("/");
+      const token = user ? await authService.getGitHubToken() : null;
+
+      const payload = {
+        owner,
+        repo,
+        tree: repoData?.tree || [],
+        subAppPath: activeApp || null,
+        targetFile: generatedCode.targetFile,
+        code: generatedCode.code,
+        errorTargetFile: generatedError?.targetFile || null,
+        errorCode: generatedError?.code || null,
+        loadingTargetFile: generatedLoading?.targetFile || null,
+        loadingCode: generatedLoading?.code || null,
+        token,
+        templateName: selectedTemplate,
+        theme: selectedTheme,
+        detection: generatedCode.detection,
+      };
+
+      sessionStorage.setItem(
+        "nothify_sandbox_request",
+        JSON.stringify(payload),
+      );
+
+      if (previewWindow) {
+        previewWindow.location.href = "/preview/generated";
+      } else {
+        toast.error("Popup blocked — allow popups for this site to preview");
+      }
+    } catch (error) {
+      console.error("Preview error:", error);
+      toast.error("Failed to start preview");
+      previewWindow?.close();
+    }
+  };
+
   const handleCreatePR = async () => {
     if (!generatedCode) return;
     setActiveDialog(null);
@@ -888,6 +933,7 @@ export default function Home() {
             isAuthLoading={isAuthLoading}
             selectedTemplate={selectedTemplate}
             selectedTheme={selectedTheme}
+            onPreview={handlePreview}
             onCancel={() => {
               setActiveDialog(null);
               setGeneratedCode(null);

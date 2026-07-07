@@ -1,8 +1,9 @@
 "use client";
 
-import { Sandpack } from "@codesandbox/sandpack-react";
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { X, RefreshCw, Code2 } from "lucide-react";
+import hljs from "highlight.js";
+import "highlight.js/styles/atom-one-dark.css";
 import { Button } from "@/components/ui/button";
 
 const TAB_LABELS = {
@@ -11,41 +12,119 @@ const TAB_LABELS = {
   loading: "Loading",
 };
 
+function stopSandbox(sandboxId) {
+  if (!sandboxId) return;
+  navigator.sendBeacon(
+    "/api/sandbox/stop",
+    new Blob([JSON.stringify({ sandboxId })], { type: "application/json" }),
+  );
+}
+
 export default function PreviewGeneratedPage() {
-  const [previewData, setPreviewData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(null);
+  const hasInitialized = useRef(false);
+  const [requestData, setRequestData] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [previewPaths, setPreviewPaths] = useState({});
+  const [sandboxId, setSandboxId] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [errorMessage, setErrorMessage] = useState(null);
+  const [activeTab, setActiveTab] = useState("notFound");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [showCode, setShowCode] = useState(true);
 
   useEffect(() => {
-    const data = sessionStorage.getItem("nothify_preview_data");
-    if (data) {
-      const parsed = JSON.parse(data);
-      setPreviewData(parsed);
-      const tabs = Object.keys(parsed.files || {});
-      setActiveTab(tabs[0] || null);
-      sessionStorage.removeItem("nothify_preview_data");
+    if (hasInitialized.current) return;
+    hasInitialized.current = true;
+
+    const raw = sessionStorage.getItem("nothify_sandbox_request");
+    if (!raw) {
+      setStatus("missing");
+      return;
     }
-    setIsLoading(false);
+
+    sessionStorage.removeItem("nothify_sandbox_request");
+    const parsed = JSON.parse(raw);
+    setRequestData(parsed);
+    createPreview(parsed);
   }, []);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          Loading preview...
-        </p>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!sandboxId) return;
 
-  if (!previewData || !activeTab) {
+    window.addEventListener("pagehide", () => stopSandbox(sandboxId));
+    return () =>
+      window.removeEventListener("pagehide", () => stopSandbox(sandboxId));
+  }, [sandboxId]);
+
+  const createPreview = async (payload) => {
+    if (sandboxId) stopSandbox(sandboxId);
+
+    setStatus("loading");
+    setErrorMessage(null);
+    setSandboxId(null);
+    setPreviewUrl(null);
+    setPreviewPaths({});
+
+    try {
+      const response = await fetch("/api/sandbox/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to create preview");
+      }
+
+      setPreviewUrl(data.previewUrl);
+      setSandboxId(data.sandboxId);
+      setPreviewPaths(data.previewPaths || {});
+      setStatus("ready");
+    } catch (error) {
+      setErrorMessage(error.message);
+      setStatus("error");
+    }
+  };
+
+  const handleClose = () => {
+    stopSandbox(sandboxId);
+    window.close();
+  };
+
+  const handleReload = () => setReloadKey((n) => n + 1);
+
+  const tabs = requestData
+    ? [
+        "notFound",
+        ...(requestData.errorCode && previewPaths.error ? ["error"] : []),
+        ...(requestData.loadingCode && previewPaths.loading ? ["loading"] : []),
+      ]
+    : [];
+
+  const CODE_BY_TAB = {
+    notFound: requestData?.code,
+    error: requestData?.errorCode,
+    loading: requestData?.loadingCode,
+  };
+
+  const activeCode = CODE_BY_TAB[activeTab] || "";
+  const highlightedCode = activeCode
+    ? hljs.highlightAuto(activeCode).value
+    : "";
+
+  const activePath = previewPaths[activeTab] || "";
+  const iframeSrc = previewUrl ? `${previewUrl}${activePath}` : "";
+
+  if (status === "missing") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 p-4">
         <div className="text-center space-y-4">
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             No preview data found
           </p>
-          <Button onClick={() => window.close()} variant="outline" size="sm">
+          <Button onClick={handleClose} variant="outline" size="sm">
             <X className="w-4 h-4" />
             Close
           </Button>
@@ -54,206 +133,126 @@ export default function PreviewGeneratedPage() {
     );
   }
 
-  const { files, detection, templateName, theme } = previewData;
-  const tabs = Object.keys(files);
-  const active = files[activeTab];
-
-  const cleanedCode = active.code
-    .replace(/['"]use client['"];?\s*/g, "")
-    .replace(
-      /export default function\s+\w+\s*\(/g,
-      "export default function Preview(",
+  if (status === "loading") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 p-4">
+        <div className="text-center space-y-3">
+          <RefreshCw className="w-5 h-5 animate-spin mx-auto text-neutral-500 dark:text-neutral-400" />
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            Setting up your live preview... this can take up to a minute
+          </p>
+        </div>
+      </div>
     );
-
-  const dependencies = {
-    react: "latest",
-    "react-dom": "latest",
-  };
-
-  if (detection?.cssFramework === "mui") {
-    dependencies["@mui/material"] = "latest";
-    dependencies["@emotion/react"] = "latest";
-    dependencies["@emotion/styled"] = "latest";
-  } else if (detection?.cssFramework === "styled-components") {
-    dependencies["styled-components"] = "latest";
-  } else if (detection?.cssFramework === "emotion") {
-    dependencies["@emotion/react"] = "latest";
-    dependencies["@emotion/styled"] = "latest";
   }
 
-  const sandpackFiles = {
-    "/App.js": {
-      code: cleanedCode,
-      active: true,
-    },
-    "/index.js": {
-      code: `import React from 'react';
-import { createRoot } from 'react-dom/client';
-import Preview from './App';
-
-const root = createRoot(document.getElementById('root'));
-root.render(<Preview />);`,
-    },
-    "/styles.css": {
-      code:
-        detection?.cssFramework === "tailwind"
-          ? `body {
-  margin: 0;
-}`
-          : `body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-}`,
-    },
-    "/public/index.html": {
-      code: `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Preview</title>
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
-</html>`,
-    },
-  };
-
-  const sandpackOptions = {
-    showNavigator: false,
-    showTabs: false,
-    showLineNumbers: true,
-    editorHeight: "100%",
-    editorWidthPercentage: 45,
-    autorun: true,
-    autoReload: true,
-    closableTabs: false,
-    readOnly: true,
-    showReadOnly: false,
-  };
-
-  if (detection?.cssFramework === "tailwind") {
-    sandpackOptions.externalResources = ["https://cdn.tailwindcss.com"];
+  if (status === "error") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 p-4">
+        <div className="text-center space-y-4 max-w-md">
+          <p className="text-sm text-red-600 dark:text-red-400">
+            {errorMessage}
+          </p>
+          <div className="flex items-center justify-center gap-2">
+            <Button
+              onClick={() => createPreview(requestData)}
+              variant="outline"
+              size="sm"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Retry
+            </Button>
+            <Button onClick={handleClose} variant="outline" size="sm">
+              <X className="w-4 h-4" />
+              Close
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950">
       <div className="border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shrink-0">
         <div className="px-4 sm:px-6 py-3 sm:py-4 space-y-2">
-          <div className="flex md:hidden items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-1">
-              <h1 className="text-base font-semibold truncate">
-                {templateName || "Preview"}
+              <h1 className="text-base sm:text-lg font-semibold truncate">
+                {requestData?.templateName || "Preview"}
               </h1>
-              <div className="flex flex-wrap items-center gap-1 text-xs text-neutral-600 dark:text-neutral-400">
-                <code className="bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono truncate max-w-36">
-                  {active.targetFile}
-                </code>
-                <span>·</span>
-                <span>
-                  {detection?.language === "ts" ? "TypeScript" : "JavaScript"}
-                </span>
-              </div>
+              <code className="text-xs bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono truncate inline-block max-w-full">
+                {requestData?.targetFile}
+              </code>
             </div>
-            <Button onClick={() => window.close()} size="icon" variant="ghost">
-              <X className="w-5 h-5" />
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                onClick={() => setShowCode((v) => !v)}
+                variant="outline"
+                size="sm"
+              >
+                <Code2 className="w-4 h-4" />
+                <span className="hidden sm:inline">
+                  {showCode ? "Hide code" : "Show code"}
+                </span>
+              </Button>
+              <Button onClick={handleClose} variant="outline" size="sm">
+                <X className="w-4 h-4" />
+                Close
+              </Button>
+            </div>
           </div>
 
-          <div className="hidden md:flex items-center justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <h1 className="text-lg font-semibold truncate">
-                {templateName || "Preview"}
-              </h1>
-              <div className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
-                <code className="bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded font-mono">
-                  {active.targetFile}
-                </code>
-                <span>·</span>
-                <span>
-                  {detection?.language === "ts" ? "TypeScript" : "JavaScript"}
-                </span>
-                <span>·</span>
-                <span className="capitalize">{detection?.cssFramework}</span>
-                <span>·</span>
-                <span className="capitalize">{theme}</span>
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            {tabs.length > 1 && (
+              <div className="flex items-center gap-1">
+                {tabs.map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={`text-xs px-2.5 py-1 rounded-full transition-colors ${
+                      activeTab === tab
+                        ? "bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900"
+                        : "bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700"
+                    }`}
+                  >
+                    {TAB_LABELS[tab] || tab}
+                  </button>
+                ))}
               </div>
-            </div>
-            <Button onClick={() => window.close()} variant="outline" size="sm">
-              <X className="w-4 h-4" />
-              Close
-            </Button>
-          </div>
+            )}
 
-          {tabs.length > 1 && (
-            <div className="flex items-center gap-1">
-              {tabs.map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`text-xs px-2.5 py-1 rounded-full transition-colors ${
-                    activeTab === tab
-                      ? "bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900"
-                      : "bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700"
-                  }`}
-                >
-                  {TAB_LABELS[tab] || tab}
-                </button>
-              ))}
-            </div>
-          )}
+            <button
+              onClick={handleReload}
+              className="flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200"
+            >
+              <RefreshCw className="w-3 h-3" />
+              Reload
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-hidden">
-        <style jsx global>{`
-          .sp-wrapper,
-          .sp-layout,
-          .sp-stack {
-            height: 100% !important;
-          }
+      <div className="flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row">
+        {showCode && (
+          <div className="order-2 md:order-1 w-full md:w-[45%] h-[35vh] md:h-full overflow-auto border-b md:border-b-0 md:border-r border-neutral-200 dark:border-neutral-800 bg-[#282c34]">
+            <pre className="text-xs p-4 m-0">
+              <code
+                className="hljs"
+                dangerouslySetInnerHTML={{ __html: highlightedCode }}
+              />
+            </pre>
+          </div>
+        )}
 
-          .sp-code-editor,
-          .sp-preview-container,
-          .sp-preview-iframe {
-            height: 100% !important;
-          }
-
-          @media (max-width: 767px) {
-            .sp-layout {
-              flex-direction: column !important;
-            }
-
-            .sp-code-editor {
-              height: 40vh !important;
-              max-height: 40vh !important;
-              overflow: auto !important;
-            }
-
-            .sp-preview-container {
-              flex: 1 !important;
-              min-height: 0 !important;
-            }
-          }
-        `}</style>
-
-        <Sandpack
-          key={activeTab}
-          template="react"
-          theme="auto"
-          files={sandpackFiles}
-          customSetup={{ dependencies }}
-          options={sandpackOptions}
-        />
+        <div className="order-1 md:order-2 flex-1 min-h-0">
+          <iframe
+            key={`${activeTab}-${reloadKey}`}
+            src={iframeSrc}
+            className="w-full h-full border-0"
+            title="Live preview"
+          />
+        </div>
       </div>
     </div>
   );

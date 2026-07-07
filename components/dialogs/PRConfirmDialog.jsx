@@ -21,37 +21,10 @@ export function PRConfirmDialog({
   onDownload,
   onCreatePR,
   onConnectGitHub,
+  onPreview,
   selectedTemplate,
   selectedTheme,
 }) {
-  const handlePreview = () => {
-    const previewData = {
-      files: {
-        notFound: {
-          code: generatedCode.code,
-          targetFile: generatedCode.targetFile,
-        },
-        ...(generatedError && {
-          error: {
-            code: generatedError.code,
-            targetFile: generatedError.targetFile,
-          },
-        }),
-        ...(generatedLoading && {
-          loading: {
-            code: generatedLoading.code,
-            targetFile: generatedLoading.targetFile,
-          },
-        }),
-      },
-      detection: generatedCode.detection,
-      templateName: selectedTemplate,
-      theme: selectedTheme,
-    };
-    sessionStorage.setItem("nothify_preview_data", JSON.stringify(previewData));
-    window.open("/preview/generated", "_blank");
-  };
-
   return (
     <AlertDialog open={true} onOpenChange={onCancel}>
       <AlertDialogContent className="border-neutral-200 dark:border-neutral-800 max-w-2xl">
@@ -138,7 +111,7 @@ export function PRConfirmDialog({
           )}
 
           <Button
-            onClick={handlePreview}
+            onClick={onPreview}
             variant="outline"
             className="w-full border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100"
           >
