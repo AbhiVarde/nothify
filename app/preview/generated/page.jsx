@@ -5,6 +5,7 @@ import { X, RefreshCw, Code2 } from "lucide-react";
 import hljs from "highlight.js";
 import "highlight.js/styles/atom-one-dark.css";
 import { Button } from "@/components/ui/button";
+import AITextLoading from "@/components/ai-text-loading";
 
 const TAB_LABELS = {
   notFound: "404",
@@ -36,13 +37,13 @@ export default function PreviewGeneratedPage() {
     if (hasInitialized.current) return;
     hasInitialized.current = true;
 
-    const raw = sessionStorage.getItem("nothify_sandbox_request");
+    const raw = localStorage.getItem("nothify_sandbox_request");
     if (!raw) {
       setStatus("missing");
       return;
     }
 
-    sessionStorage.removeItem("nothify_sandbox_request");
+    localStorage.removeItem("nothify_sandbox_request");
     const parsed = JSON.parse(raw);
     setRequestData(parsed);
     createPreview(parsed);
@@ -78,10 +79,29 @@ export default function PreviewGeneratedPage() {
         throw new Error(data.error || "Failed to create preview");
       }
 
-      setPreviewUrl(data.previewUrl);
       setSandboxId(data.sandboxId);
       setPreviewPaths(data.previewPaths || {});
-      setStatus("ready");
+
+      // poll until server is ready
+      const baseUrl = data.previewUrl;
+      const deadline = Date.now() + 120_000;
+
+      const poll = async () => {
+        if (Date.now() > deadline) {
+          setErrorMessage("Dev server did not start in time. Try retrying.");
+          setStatus("error");
+          return;
+        }
+        try {
+          const check = await fetch(baseUrl, { mode: "no-cors" });
+          setPreviewUrl(baseUrl);
+          setStatus("ready");
+        } catch {
+          setTimeout(poll, 3000);
+        }
+      };
+
+      poll();
     } catch (error) {
       setErrorMessage(error.message);
       setStatus("error");
@@ -117,6 +137,14 @@ export default function PreviewGeneratedPage() {
   const activePath = previewPaths[activeTab] || "";
   const iframeSrc = previewUrl ? `${previewUrl}${activePath}` : "";
 
+  const LOADING_STEPS = [
+    "Cloning repository...",
+    "Installing dependencies...",
+    "Starting dev server...",
+    "Warming up Next.js...",
+    "Almost ready...",
+  ];
+
   if (status === "missing") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 p-4">
@@ -135,13 +163,20 @@ export default function PreviewGeneratedPage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 p-4">
-        <div className="text-center space-y-3">
-          <RefreshCw className="w-5 h-5 animate-spin mx-auto text-neutral-500 dark:text-neutral-400" />
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            Setting up your live preview... this can take up to a minute
-          </p>
-        </div>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-neutral-950 gap-0.5">
+        <AITextLoading
+          texts={[
+            "Cloning repository...",
+            "Installing dependencies...",
+            "Starting dev server...",
+            "Warming up Next.js...",
+            "Almost ready...",
+          ]}
+          interval={2500}
+        />
+        <p className="text-xs text-neutral-400 dark:text-neutral-500">
+          takes 60 to 90 seconds
+        </p>
       </div>
     );
   }

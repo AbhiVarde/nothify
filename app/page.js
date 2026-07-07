@@ -534,12 +534,13 @@ export default function Home() {
   };
 
   const handleOverwriteComplete = () => {
-    setLoaderType(null);
     if (!detectionResult) {
+      setLoaderType(null);
       setIsProcessing(false);
       inputRef.current?.removeAttribute("readonly");
       return;
     }
+    setLoaderType("generating");
     setTimeout(() => generateCode(detectionResult), 100);
   };
 
@@ -559,8 +560,6 @@ export default function Home() {
 
   const handlePreview = async () => {
     if (!generatedCode) return;
-
-    const previewWindow = window.open("", "_blank");
 
     try {
       const activeApp = selectedMonorepoAppRef.current || selectedMonorepoApp;
@@ -585,20 +584,15 @@ export default function Home() {
         detection: generatedCode.detection,
       };
 
-      sessionStorage.setItem(
-        "nothify_sandbox_request",
-        JSON.stringify(payload),
-      );
+      localStorage.setItem("nothify_sandbox_request", JSON.stringify(payload));
 
-      if (previewWindow) {
-        previewWindow.location.href = "/preview/generated";
-      } else {
+      const previewWindow = window.open("/preview/generated", "_blank");
+      if (!previewWindow) {
         toast.error("Popup blocked — allow popups for this site to preview");
       }
     } catch (error) {
       console.error("Preview error:", error);
       toast.error("Failed to start preview");
-      previewWindow?.close();
     }
   };
 
@@ -1045,13 +1039,10 @@ export default function Home() {
         return (
           <AILinearLoader
             steps={[
-              "Preparing component structure...",
-              "Generating 404 page code...",
-              ...(generateBoth ? ["Generating error page code..."] : []),
-              ...(generateLoading
-                ? ["Generating loading skeleton code..."]
-                : []),
-              "✓ All files ready",
+              "Analyzing stack configuration...",
+              "Generating 404 page...",
+              ...(generateBoth ? ["Generating error page..."] : []),
+              ...(generateLoading ? ["Generating loading skeleton..."] : []),
             ]}
             active
             onDone={() => {}}
@@ -1287,76 +1278,70 @@ export default function Home() {
       </div>
 
       <footer className="mt-6 pb-4 px-4">
-        <div className="text-center text-[11px] sm:text-sm text-neutral-500 dark:text-neutral-400 space-y-1 sm:space-y-2 leading-relaxed">
+        <div className="text-center text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed space-y-1">
           <p>
-            Built with&nbsp;
-            <a
-              href="https://appwrite.io"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
-            >
-              Appwrite
-            </a>
-            ,&nbsp;
-            <a
-              href="https://ui.shadcn.com"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
-            >
-              shadcn/ui
-            </a>
-            &nbsp;·&nbsp;AI by&nbsp;
-            <a
-              href="https://groq.com"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
-            >
-              Groq
-            </a>
-            &nbsp;·&nbsp;routed via&nbsp;
-            <a
-              href="https://vercel.com/docs/ai-gateway"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
-            >
-              AI Gateway
-            </a>
+            {"Built with "}
+            {[
+              { label: "Next.js", href: "https://nextjs.org" },
+              { label: "Appwrite", href: "https://appwrite.io" },
+              { label: "shadcn/ui", href: "https://ui.shadcn.com" },
+            ].map((item, i, arr) => (
+              <span key={item.label}>
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+                >
+                  {item.label}
+                </a>
+                {i < arr.length - 1 ? ", " : ""}
+              </span>
+            ))}
           </p>
           <p>
-            Deployed on&nbsp;
+            {"Powered by "}
+            {[
+              { label: "AI SDK", href: "https://sdk.vercel.ai" },
+              {
+                label: "AI Gateway",
+                href: "https://vercel.com/docs/ai-gateway",
+              },
+              { label: "Sandbox", href: "https://vercel.com/docs/sandbox" },
+              { label: "Analytics", href: "https://vercel.com/analytics" },
+            ].map((item, i, arr) => (
+              <span key={item.label}>
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
+                >
+                  {item.label}
+                </a>
+                {i < arr.length - 1 ? " · " : ""}
+              </span>
+            ))}
+            {" · deployed on "}
             <a
               href="https://vercel.com"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               Vercel
             </a>
-            &nbsp;·&nbsp;built and maintained by&nbsp;
+          </p>
+          <p>
+            {"By "}
             <a
               href="https://x.com/varde_abhi"
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
+              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300"
             >
               Abhi Varde
             </a>
-          </p>
-          <p>
-            Also check out the open-source animated UI library&nbsp;
-            <a
-              href="https://syncui.design"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-neutral-700 dark:hover:text-neutral-300 whitespace-nowrap"
-            >
-              Sync UI
-            </a>
-            .
           </p>
         </div>
       </footer>

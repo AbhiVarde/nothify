@@ -177,20 +177,11 @@ export async function POST(request) {
       detached: true,
     });
 
-    const isReady = await waitForServer(
-      sandbox,
-      PREVIEW_PORT,
-      SERVER_READY_TIMEOUT_MS,
-    );
-
-    if (!isReady) {
-      throw new Error("Dev server did not become ready in time");
-    }
-
     return NextResponse.json({
       sandboxId: sandbox.sandboxId,
       previewUrl: sandbox.domain(PREVIEW_PORT),
       previewPaths,
+      ready: false,
     });
   } catch (error) {
     console.error("Sandbox preview error:", error);
